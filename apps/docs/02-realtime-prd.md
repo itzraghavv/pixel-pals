@@ -42,7 +42,7 @@ Transport: WebSocket at `wss://<host>/ws`. Messages are JSON `{ "type": string, 
 |------|---------|-------|
 | `join` | `{spaceId, token}` | Must be first message, within 5 s of connect, else close `4001`. |
 | `move` | `{x, y, dir?}` | One tile in a cardinal direction from current position. |
-| `chat` *(P1)* | `{text}` | ≤ 500 chars. |
+| `chat` *(P1)* | `{text, channel?, to?}` | ≤ 500 chars. `channel` is `space` (default), `nearby` or `direct`; `direct` requires `to`. |
 | `emote` *(P2)* | `{emoji}` | |
 | `ping` | `{t}` | App-level heartbeat; server replies `pong` with same `t`. |
 
@@ -56,9 +56,9 @@ Transport: WebSocket at `wss://<host>/ws`. Messages are JSON `{ "type": string, 
 | `movement-rejected` | `{x, y}` | Authoritative position to snap back to. |
 | `user-left` | `{userId}` | |
 | `proximity` *(P1)* | `{groupId, peers:[userId]}` | Sent when the caller's proximity group changes. |
-| `chat` *(P1)* | `{userId, text, ts}` | |
+| `chat` *(P1)* | `{id, channel, userId, username, text, ts, to?}` | `id` matches the message ID in history. |
 | `space-updated` *(P1)* | `{}` | Element layout changed; client refetches space. |
-| `error` | `{code, message}` | Followed by close for fatal errors. |
+| `error` | `{code, message}` | Followed by close for fatal errors. `recipient-unavailable` is non-fatal. |
 
 ### 4.3 Close codes
 

@@ -751,6 +751,60 @@ paths:
         name: id
         required: true
         schema: *id002
+  /api/v1/space/{id}/messages:
+    get:
+      operationId: listMessages
+      description: 'Owner/member only. Space-wide chat history, oldest first within
+        a page. The newest 200 messages per space are kept. Page back by passing the
+        first message ID as before while hasMore is true. Render text as plain text.
+        Missing space: 404, or 400 with COMPAT_V0=true.'
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  messages:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ChatMessage'
+                  hasMore:
+                    type: boolean
+                required:
+                - messages
+                - hasMore
+                additionalProperties: false
+        default:
+          description: 'Structured error; authorization: missing token 403, invalid
+            token 401, non-admin 403. Compatibility errors are documented per operation.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema: *id002
+      - in: query
+        name: before
+        required: false
+        description: Return messages older than this message ID.
+        schema:
+          type: string
+          maxLength: 128
+      - in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 50
   /api/v1/invites/{token}/accept:
     post:
       operationId: acceptInvite
@@ -822,6 +876,23 @@ components:
         message: *id001
       required:
       - message
+      additionalProperties: false
+    ChatMessage:
+      type: object
+      properties:
+        id: *id002
+        userId: *id002
+        username: *id001
+        text: *id001
+        ts:
+          type: string
+          format: date-time
+      required:
+      - id
+      - userId
+      - username
+      - text
+      - ts
       additionalProperties: false
     SignUp:
       type: object

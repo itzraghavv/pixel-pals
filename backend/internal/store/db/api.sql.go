@@ -81,6 +81,29 @@ func (q *Queries) CreateAvatar(ctx context.Context, arg CreateAvatarParams) erro
 	return err
 }
 
+const createChatMessage = `-- name: CreateChatMessage :exec
+INSERT INTO chat_messages(id,space_id,user_id,body,created_at) VALUES($1,$2,$3,$4,$5)
+`
+
+type CreateChatMessageParams struct {
+	ID        string
+	SpaceID   string
+	UserID    string
+	Body      string
+	CreatedAt pgtype.Timestamptz
+}
+
+func (q *Queries) CreateChatMessage(ctx context.Context, arg CreateChatMessageParams) error {
+	_, err := q.db.Exec(ctx, createChatMessage,
+		arg.ID,
+		arg.SpaceID,
+		arg.UserID,
+		arg.Body,
+		arg.CreatedAt,
+	)
+	return err
+}
+
 const createElement = `-- name: CreateElement :exec
 INSERT INTO elements(id,width,height,static,image_url) VALUES($1,$2,$3,$4,$5)
 `
@@ -538,6 +561,51 @@ func (q *Queries) ListAvatars(ctx context.Context) ([]Avatar, error) {
 	return items, nil
 }
 
+const listChatMessages = `-- name: ListChatMessages :many
+SELECT c.id,c.user_id,u.username,c.body,c.created_at FROM chat_messages c JOIN users u ON u.id=c.user_id
+WHERE c.space_id=$1 AND ($3::text='' OR c.id < $3::text) ORDER BY c.id DESC LIMIT $2
+`
+
+type ListChatMessagesParams struct {
+	SpaceID string
+	Limit   int32
+	Before  string
+}
+
+type ListChatMessagesRow struct {
+	ID        string
+	UserID    string
+	Username  string
+	Body      string
+	CreatedAt pgtype.Timestamptz
+}
+
+func (q *Queries) ListChatMessages(ctx context.Context, arg ListChatMessagesParams) ([]ListChatMessagesRow, error) {
+	rows, err := q.db.Query(ctx, listChatMessages, arg.SpaceID, arg.Limit, arg.Before)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListChatMessagesRow{}
+	for rows.Next() {
+		var i ListChatMessagesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.Username,
+			&i.Body,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listElements = `-- name: ListElements :many
 SELECT id, width, height, static, image_url, created_at FROM elements ORDER BY id
 `
@@ -694,6 +762,15 @@ type SetAvatarParams struct {
 
 func (q *Queries) SetAvatar(ctx context.Context, arg SetAvatarParams) error {
 	_, err := q.db.Exec(ctx, setAvatar, arg.ID, arg.AvatarID)
+	return err
+}
+
+const trimChatMessages = `-- name: TrimChatMessages :exec
+DELETE FROM chat_messages c WHERE c.space_id=$1 AND c.id < (SELECT k.id FROM chat_messages k WHERE k.space_id=$1 ORDER BY k.id DESC OFFSET 199 LIMIT 1)
+`
+
+func (q *Queries) TrimChatMessages(ctx context.Context, spaceID string) error {
+	_, err := q.db.Exec(ctx, trimChatMessages, spaceID)
 	return err
 }
 

@@ -13,6 +13,7 @@ type Querier interface {
 	BulkMetadata(ctx context.Context, dollar_1 []string) ([]BulkMetadataRow, error)
 	ConsumeRefresh(ctx context.Context, tokenHash string) (string, error)
 	CreateAvatar(ctx context.Context, arg CreateAvatarParams) error
+	CreateChatMessage(ctx context.Context, arg CreateChatMessageParams) error
 	CreateElement(ctx context.Context, arg CreateElementParams) error
 	CreateInvite(ctx context.Context, arg CreateInviteParams) error
 	CreateMap(ctx context.Context, arg CreateMapParams) error
@@ -36,6 +37,7 @@ type Querier interface {
 	GetSpaceElements(ctx context.Context, spaceID string) ([]GetSpaceElementsRow, error)
 	IsMember(ctx context.Context, arg IsMemberParams) (bool, error)
 	ListAvatars(ctx context.Context) ([]Avatar, error)
+	ListChatMessages(ctx context.Context, arg ListChatMessagesParams) ([]ListChatMessagesRow, error)
 	ListElements(ctx context.Context) ([]Element, error)
 	ListMaps(ctx context.Context) ([]Map, error)
 	ListSpaces(ctx context.Context, creatorID string) ([]Space, error)
@@ -43,6 +45,7 @@ type Querier interface {
 	PendingEvents(ctx context.Context) ([]SpaceEvent, error)
 	RevokeRefresh(ctx context.Context, tokenHash string) error
 	SetAvatar(ctx context.Context, arg SetAvatarParams) error
+	TrimChatMessages(ctx context.Context, spaceID string) error
 	UpdateElement(ctx context.Context, arg UpdateElementParams) (int64, error)
 	UpdatePassword(ctx context.Context, arg UpdatePasswordParams) error
 	UserByID(ctx context.Context, id string) (User, error)

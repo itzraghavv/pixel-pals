@@ -1,6 +1,6 @@
 # Pixel Pals Backend
 
-Go implementation of [Backend API PRD](../apps/docs/01-backend-api-prd.md), guided by the [product overview](../apps/docs/00-product-overview.md). The API owns persistent accounts, catalogue and spaces. The [realtime service](../apps/docs/02-realtime-prd.md) owns active rooms, movement, presence, proximity and live space-wide chat.
+Go implementation of [Backend API PRD](../apps/docs/01-backend-api-prd.md), guided by the [product overview](../apps/docs/00-product-overview.md). The API owns persistent accounts, catalogue and spaces. The [realtime service](../apps/docs/02-realtime-prd.md) owns active rooms, movement, presence, proximity and text chat.
 
 ## Run locally
 
@@ -63,7 +63,21 @@ With the API and dependencies running, start the WebSocket service directly with
    ```
 3. Read your initial position from `space-joined.payload.self`. Send `{"type":"move","payload":{"x":1,"y":0}}` with coordinates one tile from your current position. Other clients get `movement`. Use `movement-rejected` to restore the server position. Browser WebSocket clients automatically answer the transport heartbeat.
 
-In `COMPAT_V0=true`, join and presence payloads include the legacy `spawn` and `id` fields. A second socket for the same user and space replaces the first with close code 4009. Layout updates trigger `space-updated`, and the room relocates players whose tiles became blocked. Chat is delivered live to the room. Chat history, nearby chat, and A/V are tracked in PRD 04.
+In `COMPAT_V0=true`, join and presence payloads include the legacy `spawn` and `id` fields. A second socket for the same user and space replaces the first with close code 4009. Layout updates trigger `space-updated`, and the room relocates players whose tiles became blocked. A/V is tracked in PRD 04.
+
+### Chat
+
+Send `{"type":"chat","payload":{"text":"hi","channel":"space"}}`. `channel` defaults to `space`.
+
+| Channel | Delivered to | Kept in history |
+|---------|--------------|-----------------|
+| `space` | Everyone in the room | Yes, the newest 200 per space |
+| `nearby` | The sender and their current proximity group | No |
+| `direct` (requires `to`, a user ID) | The sender and that user, if they are in the room | No |
+
+Recipients, including the sender, get `chat` with `id`, `channel`, `userId`, `username`, `text`, `ts`, and `to` for direct messages. A direct message to someone who is not in the room returns a non-fatal `error` with code `recipient-unavailable`. Text is limited to 500 characters after trimming and removing control and bidirectional override characters. It is not HTML-escaped, so clients must render it as plain text.
+
+Load history with `GET /api/v1/space/{id}/messages?limit=50&before=<message-id>`. Pages are ordered oldest first; pass the first `id` as `before` while `hasMore` is true. History is written asynchronously, so a message can appear live slightly before it appears in history; merge the two by `id`. If PostgreSQL falls behind or fails, live delivery continues and `realtime_chat_history_lost_total` counts the unsaved messages. Shutdown allows up to five seconds to save queued messages.
 
 Private areas are tile tags scoped to a space. Tag tiles directly in PostgreSQL until the editor is available. Write the change and its outbox invalidation together, using the target space ID and in-bounds tile coordinates.
 
@@ -117,7 +131,7 @@ $env:TEST_S3_ENDPOINT = 'http://localhost:9000'
 go test -tags integration ./...
 ```
 
-`TEST_DATABASE_URL` can point the HTTP suite at an existing PostgreSQL instance; tests create and remove an isolated schema, leaving application tables intact. The original v0 `tests/index.test.js` is absent from this repository. The new Go HTTP contract suite covers the supplied PRD, but cannot prove parity with that missing suite. CI runs unit, race, PostgreSQL testcontainer, Redis and MinIO checks, verifies sqlc/type generation drift and builds the container.
+`TEST_DATABASE_URL` can point the HTTP suite at an existing PostgreSQL instance; tests create and remove an isolated schema, leaving application tables intact. The original v0 `tests/index.test.js` is absent from this repository. The new Go HTTP contract suite covers the supplied PRD, but cannot prove parity with that missing suite. CI is paused and only runs when started manually from the Actions tab. It runs unit, race, PostgreSQL testcontainer, Redis and MinIO checks, verifies sqlc/type generation drift and builds the container.
 
 `/healthz` reports process liveness; `/readyz` checks DB and Redis with a two-second deadline. `/metrics` exports HTTP requests/durations by route template, DB pool gauges, and Go runtime metrics. JSON request logs include request ID, authenticated user ID, status and latency; request bodies and credentials are not logged. Deploy metrics behind private routing. SIGTERM stops accepting requests and drains for at most 15 seconds.
 

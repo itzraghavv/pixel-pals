@@ -397,6 +397,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/space/{id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Owner/member only. Space-wide chat history, oldest first within a page. The newest 200 messages per space are kept. Page back by passing the first message ID as before while hasMore is true. Render text as plain text. Missing space: 404, or 400 with COMPAT_V0=true. */
+        get: operations["listMessages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/invites/{token}/accept": {
         parameters: {
             query?: never;
@@ -444,6 +461,14 @@ export interface components {
         };
         Message: {
             message: string;
+        };
+        ChatMessage: {
+            id: string;
+            userId: string;
+            username: string;
+            text: string;
+            /** Format: date-time */
+            ts: string;
         };
         SignUp: {
             username: string;
@@ -1382,6 +1407,44 @@ export interface operations {
                     "application/json": {
                         token: string;
                         acceptPath: string;
+                    };
+                };
+            };
+            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. Compatibility errors are documented per operation. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listMessages: {
+        parameters: {
+            query?: {
+                /** @description Return messages older than this message ID. */
+                before?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        messages: components["schemas"]["ChatMessage"][];
+                        hasMore: boolean;
                     };
                 };
             };

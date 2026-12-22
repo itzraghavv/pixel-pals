@@ -87,6 +87,7 @@ type room struct {
 	proximityRadius int
 	proximityDirty  bool
 	metrics         *metrics
+	saveChat        func(chatMessage)
 }
 
 func newRoom(compat bool) *room {

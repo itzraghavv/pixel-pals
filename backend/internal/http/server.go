@@ -101,6 +101,7 @@ func (s *Server) Router() http.Handler {
 			r.Delete("/space/element", s.removePlacement)
 			r.Get("/space/{id}", s.getSpace)
 			r.Delete("/space/{id}", s.deleteSpace)
+			r.Get("/space/{id}/messages", s.messages)
 			r.Post("/space/{id}/invites", s.invite)
 			r.Post("/invites/{token}/accept", s.acceptInvite)
 			r.Route("/admin", func(r chi.Router) {
