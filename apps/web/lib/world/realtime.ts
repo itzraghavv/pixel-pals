@@ -6,7 +6,17 @@ export type Presence = Point & {
   username: string;
   avatarUrl: string;
   dir?: Direction;
+  pal?: PalView;
 };
+export type PalSpecies = "ember" | "pebble" | "sprout";
+export type PalMood = "happy" | "content" | "sleepy";
+export type PalView = {
+  species: PalSpecies;
+  name: string;
+  level: number;
+  mood: PalMood;
+};
+export type PalCare = "pet" | "feed";
 export type Channel = "space" | "nearby" | "direct";
 export type ChatMessage = {
   id: string;
@@ -28,6 +38,11 @@ export type ServerMessage =
   | { type: "chat"; payload: ChatMessage }
   | { type: "space-updated"; payload: Record<string, never> }
   | { type: "focus"; payload: FocusState }
+  | { type: "pal"; payload: { userId: string; pal: PalView } }
+  | {
+      type: "pal-reaction";
+      payload: { userId: string; byUserId: string; action: PalCare };
+    }
   | { type: "error"; payload: { code: string | number; message: string } }
   | { type: "pong"; payload: { t: number } };
 
@@ -35,6 +50,7 @@ export type ClientMessage =
   | { type: "move"; payload: Point }
   | { type: "chat"; payload: { text: string; channel: Channel; to?: string } }
   | { type: "focus"; payload: FocusAction }
+  | { type: "pal"; payload: { action: PalCare; userId: string } }
   | { type: "ping"; payload: { t: number } };
 
 export type ConnectionStatus =

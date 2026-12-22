@@ -83,6 +83,7 @@ func (r *room) recordFocus(userID string) {
 		if r.focus.credit != nil {
 			r.focus.credit(userID, now, seconds)
 		}
+		r.earnFocus(userID, seconds)
 	}
 }
 

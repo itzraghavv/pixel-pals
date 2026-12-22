@@ -105,3 +105,13 @@ SELECT day, seconds FROM focus_days WHERE user_id=$1 ORDER BY day DESC LIMIT 400
 SELECT COALESCE(SUM(seconds),0)::bigint FROM focus_days WHERE user_id=$1;
 -- name: Usernames :many
 SELECT id, username FROM users WHERE id=ANY($1::text[]);
+-- name: GetPal :one
+SELECT * FROM pals WHERE user_id=$1;
+-- name: UpsertPal :one
+INSERT INTO pals(user_id,species,name) VALUES($1,$2,$3) ON CONFLICT (user_id) DO UPDATE SET species=EXCLUDED.species, name=EXCLUDED.name RETURNING *;
+-- name: AddPalXP :exec
+UPDATE pals SET xp=xp+sqlc.arg(points)::bigint WHERE user_id=sqlc.arg(user_id);
+-- name: PetPal :exec
+UPDATE pals SET petted_at=now() WHERE user_id=$1;
+-- name: FeedPal :exec
+UPDATE pals SET fed_at=now() WHERE user_id=$1;

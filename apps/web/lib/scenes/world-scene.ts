@@ -22,7 +22,12 @@ type Actor = {
   sheet: boolean;
   dir: Direction;
   walkingUntil: number;
+  pal: Phaser.GameObjects.Image | null;
+  /** Where the pal is heading: the tile its owner just left. */
+  palAt: { x: number; y: number };
 };
+
+const PAL_SIZE = TILE * 0.75;
 
 /** Draws a WorldSession. It never changes the session except for click-to-walk. */
 export class WorldScene extends TileScene {
@@ -52,6 +57,8 @@ export class WorldScene extends TileScene {
       events.on("left", (id) => this.remove(id)),
       events.on("layout", () => this.drawSpace()),
       events.on("focus-user", (id) => this.follow(id)),
+      events.on("pal-changed", (player) => this.dressPal(player)),
+      events.on("cared", ({ userId, action }) => this.react(userId, action)),
       store.subscribe((state, previous) => {
         if (state.nearby !== previous.nearby || state.focus !== previous.focus)
           this.paintLabels();
@@ -76,6 +83,14 @@ export class WorldScene extends TileScene {
     if (phase !== this.focusPhase) this.paintLabels();
     for (const actor of this.actors.values()) {
       actor.body.setDepth(10.5 + actor.body.y);
+      // A small hop while the owner walks.
+      actor.pal
+        ?.setDepth(10.4 + actor.pal.y)
+        .setDisplayOrigin(
+          8 * 2,
+          16 * 2 +
+            (time < actor.walkingUntil ? (Math.floor(time / 110) % 2) * 4 : 0),
+        );
       if (!actor.sheet) continue;
       const frame =
         time < actor.walkingUntil ? (Math.floor(time / 110) % 2) * 2 : 1;
@@ -102,7 +117,10 @@ export class WorldScene extends TileScene {
   private reset(): void {
     const { players, selfId } = this.session.store.getState();
     for (const id of this.actors.keys()) if (!players[id]) this.remove(id);
-    for (const player of Object.values(players)) this.place(player, true);
+    for (const player of Object.values(players)) {
+      this.place(player, true);
+      this.dressPal(player);
+    }
     this.paintLabels();
     if (selfId) this.follow(selfId);
   }
@@ -123,6 +141,7 @@ export class WorldScene extends TileScene {
     const x = (player.x + 0.5) * TILE;
     const y = (player.y + 1) * TILE;
     this.tweens.killTweensOf(actor.body);
+    const from = { x: actor.body.x, y: actor.body.y };
     const distance = Math.max(
       Math.abs(actor.body.x - x),
       Math.abs(actor.body.y - y),
@@ -130,6 +149,7 @@ export class WorldScene extends TileScene {
     if (snap || distance > TILE * 2) {
       actor.body.setPosition(x, y);
       actor.walkingUntil = 0;
+      this.movePal(actor, { x: x - PAL_SIZE, y }, 0);
       return;
     }
     if (!distance) return;
@@ -137,6 +157,7 @@ export class WorldScene extends TileScene {
     // Outlast the tween slightly so held keys walk without a standing frame.
     actor.walkingUntil = this.time.now + duration + 60;
     this.tweens.add({ targets: actor.body, x, y, duration });
+    this.movePal(actor, from, duration);
   }
 
   private addActor(player: Player): Actor {
@@ -163,9 +184,13 @@ export class WorldScene extends TileScene {
       sheet: false,
       dir: player.dir,
       walkingUntil: 0,
+      pal: null,
+      palAt: { x: 0, y: 0 },
     };
     body.setPosition((player.x + 0.5) * TILE, (player.y + 1) * TILE);
     this.actors.set(player.userId, actor);
+    actor.palAt = { x: body.x - PAL_SIZE, y: body.y };
+    this.dressPal(player);
     this.paintLabels();
     return actor;
   }
@@ -192,11 +217,62 @@ export class WorldScene extends TileScene {
     });
   }
 
+  private movePal(
+    actor: Actor,
+    to: { x: number; y: number },
+    duration: number,
+  ): void {
+    actor.palAt = to;
+    if (!actor.pal) return;
+    this.tweens.killTweensOf(actor.pal);
+    if (duration) this.tweens.add({ targets: actor.pal, ...to, duration });
+    else actor.pal.setPosition(to.x, to.y);
+  }
+
+  private dressPal({ userId, pal }: Player): void {
+    const actor = this.actors.get(userId);
+    if (!actor || !pal) return;
+    const url = `/assets/pals/${pal.species}.png`;
+    this.withTexture(url, (key) => {
+      if (this.actors.get(userId) !== actor) return;
+      actor.pal ??= this.add.image(actor.palAt.x, actor.palAt.y, key);
+      actor.pal.setTexture(key).setDisplaySize(PAL_SIZE, PAL_SIZE);
+    });
+  }
+
+  /** Floats a word over a pal that was just petted or fed. */
+  private react(userId: string, action: "pet" | "feed"): void {
+    const pal = this.actors.get(userId)?.pal;
+    if (!pal) return;
+    const word = this.add
+      .text(pal.x, pal.y - PAL_SIZE, action === "pet" ? "♥" : "yum!", {
+        fontFamily: UI_FONT,
+        fontSize: "16px",
+        color: "#ffffff",
+        stroke: "#c94b66",
+        strokeThickness: 4,
+      })
+      .setOrigin(0.5, 1)
+      .setResolution(4)
+      .setDepth(10_000);
+    this.tweens.add({
+      targets: word,
+      y: word.y - TILE,
+      alpha: 0,
+      duration: 1200,
+      onComplete: () => word.destroy(),
+    });
+  }
+
   private remove(id: string): void {
     const actor = this.actors.get(id);
     if (!actor) return;
     this.tweens.killTweensOf(actor.body);
     actor.body.destroy();
+    if (actor.pal) {
+      this.tweens.killTweensOf(actor.pal);
+      actor.pal.destroy();
+    }
     this.actors.delete(id);
     if (this.following === id) {
       this.following = null;

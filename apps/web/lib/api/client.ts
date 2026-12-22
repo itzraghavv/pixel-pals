@@ -7,6 +7,7 @@ export type SpaceSummary = components["schemas"]["SpaceSummary"];
 export type Element = components["schemas"]["Element"];
 export type Avatar = components["schemas"]["Avatar"];
 export type FocusSummary = components["schemas"]["FocusSummary"];
+export type Pal = components["schemas"]["Pal"];
 export type Me = components["schemas"]["Me"];
 export type ChatHistoryMessage = components["schemas"]["ChatMessage"];
 
@@ -80,6 +81,9 @@ export const api = {
     signedOut();
   },
   me: () => read(client.GET("/api/v1/me")),
+  pal: async () => (await read(client.GET("/api/v1/pal"))).pal,
+  setPal: async (body: components["schemas"]["PalInput"]) =>
+    (await read(client.PUT("/api/v1/pal", { body }))).pal,
   avatars: async () => (await read(client.GET("/api/v1/avatars"))).avatars,
   setAvatar: (avatarId: string) =>
     read(client.POST("/api/v1/user/metadata", { body: { avatarId } })),

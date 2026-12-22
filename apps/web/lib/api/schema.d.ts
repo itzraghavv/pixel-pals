@@ -466,6 +466,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The caller's pet companion, or null before one is chosen. */
+        get: operations["getPal"];
+        /** @description Adopt a pal, or change its species or name. Experience is kept. */
+        put: operations["setPal"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/space/{id}/focus": {
         parameters: {
             query?: never;
@@ -541,6 +559,26 @@ export interface components {
                 username: string;
                 seconds: number;
             }[];
+        };
+        PalInput: {
+            /** @enum {string} */
+            species: "ember" | "pebble" | "sprout";
+            name: string;
+        };
+        Pal: {
+            /** @enum {string} */
+            species: "ember" | "pebble" | "sprout";
+            name: string;
+            level: number;
+            /** @enum {string} */
+            mood: "happy" | "content" | "sleepy";
+            xp: number;
+            /** @description Experience at which the current level began. */
+            levelXp: number;
+            nextLevelXp: number;
+        };
+        PalResponse: {
+            pal: components["schemas"]["Pal"] | null;
         };
         Message: {
             message: string;
@@ -1676,6 +1714,68 @@ export interface operations {
                 };
             };
             /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. Compatibility errors are documented per operation. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getPal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PalResponse"];
+                };
+            };
+            /** @description Structured error; authorization: missing token 403, invalid token 401. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setPal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PalInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PalResponse"];
+                };
+            };
+            /** @description Structured error; authorization: missing token 403, invalid token 401. A blank, long or invisible name: 400. */
             default: {
                 headers: {
                     [name: string]: unknown;

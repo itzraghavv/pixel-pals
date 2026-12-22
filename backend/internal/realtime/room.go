@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+	"github.com/itzraghavv/pixel-pals/backend/internal/pal"
 )
 
 // tickInterval paces periodic room work such as recording focus time.
@@ -45,13 +46,15 @@ type identity struct {
 type presence struct {
 	identity
 	point
-	Direction string `json:"dir,omitempty"`
-	ID        string `json:"id,omitempty"`
+	Direction string    `json:"dir,omitempty"`
+	Pal       *pal.View `json:"pal,omitempty"`
+	ID        string    `json:"id,omitempty"`
 }
 
 type client struct {
 	identity
 	owner    bool
+	pal      *companion
 	out      chan delivery
 	stopped  chan struct{}
 	stopOnce sync.Once
@@ -92,6 +95,8 @@ type room struct {
 	proximityDirty  bool
 	metrics         *metrics
 	saveChat        func(chatMessage)
+	saveXP          func(userID string, points int)
+	saveCare        func(userID, action string)
 	focus           roomFocus
 	now             func() time.Time
 }
@@ -122,6 +127,7 @@ func (r *room) run(ctx context.Context, idle time.Duration) {
 			return
 		case <-ticker.C:
 			r.tickFocus()
+			r.tickPals()
 		case command := <-r.commands:
 			wasEmpty := len(r.players) == 0
 			command.run()
@@ -183,6 +189,9 @@ func (r *room) join(c *client) error {
 	if old, exists := r.players[c.UserID]; exists {
 		old.client.stop(closeReason{closeReplaced, "Session replaced"})
 	}
+	if c.pal != nil {
+		c.pal.countedUntil = r.now()
+	}
 	r.players[c.UserID] = participant{client: c, position: position, direction: "down"}
 	r.proximityDirty = true
 	r.broadcast(c.UserID, message{"user-joined", self})
@@ -220,7 +229,7 @@ func (r *room) occupied(p point, except string) bool {
 }
 
 func (r *room) presence(p participant) presence {
-	result := presence{identity: p.client.identity, point: p.position, Direction: p.direction}
+	result := presence{identity: p.client.identity, point: p.position, Direction: p.direction, Pal: r.palView(p.client)}
 	if r.compat {
 		result.ID = result.UserID
 	}
