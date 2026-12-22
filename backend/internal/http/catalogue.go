@@ -89,6 +89,20 @@ func (s *Server) updateElement(w http.ResponseWriter, r *http.Request) {
 	}
 	s.json(w, 200, map[string]string{"message": "Element updated"})
 }
+func (s *Server) deleteAvatar(w http.ResponseWriter, r *http.Request) {
+	if e := s.Service.DeleteAvatar(r.Context(), chi.URLParam(r, "id")); e != nil {
+		s.fail(w, e)
+		return
+	}
+	s.json(w, 200, map[string]string{"message": "Avatar deleted"})
+}
+func (s *Server) deleteElement(w http.ResponseWriter, r *http.Request) {
+	if e := s.Service.DeleteElement(r.Context(), chi.URLParam(r, "id")); e != nil {
+		s.fail(w, e)
+		return
+	}
+	s.json(w, 200, map[string]string{"message": "Element deleted"})
+}
 func (s *Server) createMap(w http.ResponseWriter, r *http.Request) {
 	var in service.MapInput
 	if !s.decode(w, r, &in) {

@@ -11,19 +11,25 @@ UPDATE users SET avatar_id=$2 WHERE id=$1;
 -- name: BulkMetadata :many
 SELECT u.id AS user_id, COALESCE(a.image_url,'')::text AS image_url FROM users u LEFT JOIN avatars a ON a.id=u.avatar_id WHERE u.id=ANY($1::text[]) ORDER BY u.id;
 -- name: ListAvatars :many
-SELECT * FROM avatars ORDER BY id;
+SELECT * FROM avatars WHERE deleted_at IS NULL ORDER BY id;
 -- name: GetAvatar :one
 SELECT * FROM avatars WHERE id=$1;
 -- name: CreateAvatar :exec
 INSERT INTO avatars(id,name,image_url) VALUES($1,$2,$3);
+-- name: DeleteAvatar :execrows
+UPDATE avatars SET deleted_at=now() WHERE id=$1 AND deleted_at IS NULL;
 -- name: ListElements :many
-SELECT * FROM elements ORDER BY id;
+SELECT * FROM elements WHERE deleted_at IS NULL ORDER BY id;
 -- name: GetElement :one
 SELECT * FROM elements WHERE id=$1;
 -- name: CreateElement :exec
 INSERT INTO elements(id,width,height,static,image_url) VALUES($1,$2,$3,$4,$5);
 -- name: UpdateElement :execrows
-UPDATE elements SET image_url=$2 WHERE id=$1;
+UPDATE elements SET image_url=$2 WHERE id=$1 AND deleted_at IS NULL;
+-- name: DeleteElement :execrows
+UPDATE elements SET deleted_at=now() WHERE id=$1 AND deleted_at IS NULL;
+-- name: SpaceUsesElement :one
+SELECT EXISTS(SELECT 1 FROM space_elements WHERE space_id=$1 AND element_id=$2);
 -- name: ListMaps :many
 SELECT * FROM maps ORDER BY id;
 -- name: GetMap :one

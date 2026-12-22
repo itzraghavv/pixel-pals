@@ -247,13 +247,46 @@ func TestAPIContract(t *testing.T) {
 	request("GET", path+"/messages?limit=101", "", owner, 400)
 	request("GET", path+"/messages?before=%00", "", owner, 400)
 	request("GET", "/api/v1/space/missing/messages", "", owner, 400)
+	// Deleting from the catalogue must not disturb the people, maps and spaces using an item.
+	catalogued := func(list string) int {
+		t.Helper()
+		out, _ := request("GET", "/api/v1/"+list, "", "", 200)
+		return len(out[list].([]any))
+	}
+	for _, item := range []string{"avatar/" + avatarID, "element/" + elementID} {
+		request("DELETE", "/api/v1/admin/"+item, "", owner, 403)
+		request("DELETE", "/api/v1/admin/"+item, "", admin, 200)
+		request("DELETE", "/api/v1/admin/"+item, "", admin, 404)
+	}
+	request("DELETE", "/api/v1/admin/avatar/missing", "", admin, 404)
+	request("DELETE", "/api/v1/admin/element/missing", "", admin, 404)
+	if avatars, elements := catalogued("avatars"), catalogued("elements"); avatars != 0 || elements != 0 {
+		t.Fatal("deleted items still in the catalogue", avatars, elements)
+	}
+	if me, _ = request("GET", "/api/v1/me", "", owner, 200); me["avatar"].(map[string]any)["id"] != avatarID {
+		t.Fatal("deleting an avatar took it from its user", me)
+	}
+	request("POST", "/api/v1/user/metadata", fmt.Sprintf(`{"avatarId":%q}`, avatarID), stranger, 400)
+	request("PUT", "/api/v1/admin/element/"+elementID, `{"imageUrl":"https://example.com/late.png"}`, admin, 404)
+	request("POST", "/api/v1/admin/map", mapBody, admin, 400)
+	request("POST", "/api/v1/space/element", placementBody, owner, 400)
+	request("PUT", path+"/layout", layout, owner, 200)
+	if saved, _ = request("GET", path, "", owner, 200); len(saved["elements"].([]any)) != 2 {
+		t.Fatal("deleting an element changed a space", saved)
+	}
+	fresh, _ := request("POST", "/api/v1/space", `{"name":"Fresh","dimensions":"10x10"}`, owner, 200)
+	request("PUT", "/api/v1/space/"+fresh["spaceId"].(string)+"/layout", layout, owner, 400)
+	copied, _ := request("POST", "/api/v1/space", fmt.Sprintf(`{"name":"Copy","mapId":%q}`, mapID), owner, 200)
+	if copied, _ = request("GET", "/api/v1/space/"+copied["spaceId"].(string), "", owner, 200); len(copied["elements"].([]any)) != 1 {
+		t.Fatal("deleting an element broke a map", copied)
+	}
 	request("DELETE", path, "", stranger, 403)
 	request("POST", "/api/v1/invites/invalid/accept", "", stranger, 404)
 	request("DELETE", path, "", owner, 200)
 	if e := pool.QueryRow(context.Background(), "SELECT count(*) FROM space_elements WHERE space_id=$1", spaceID).Scan(&count); e != nil || count != 0 {
 		t.Fatal("cascade failed", count, e)
 	}
-	if e := pool.QueryRow(context.Background(), "SELECT count(*) FROM space_events").Scan(&count); e != nil || count != 4 {
+	if e := pool.QueryRow(context.Background(), "SELECT count(*) FROM space_events").Scan(&count); e != nil || count != 5 {
 		t.Fatal("outbox missing", count, e)
 	}
 	// Exactly one concurrent refresh succeeds; the consumed credential cannot be replayed.

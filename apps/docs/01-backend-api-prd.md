@@ -5,7 +5,8 @@
 **Implementation (2026-11-03):** P0 and P1 HTTP API features are implemented in
 [`backend/`](../../backend/README.md), with PostgreSQL migrations, generated sqlc
 queries, a seed/admin CLI, local Compose stack, OpenAPI/frontend types and CI.
-P2 soft deletion, pagination and client-generated thumbnails remain deferred.
+P2 catalogue soft deletion is implemented; pagination and client-generated
+thumbnails remain deferred.
 The original v0 Jest suite is not present in this repository; the new Go HTTP
 contract tests cover this PRD, but original-suite parity remains unverified.
 Performance targets and realtime join authorization require later service work.
@@ -96,7 +97,7 @@ IDs: keep string IDs (CUID2 or UUIDv7) so the API surface does not change.
 | API-CAT-05 | P0 | `POST /api/v1/admin/map` with `{name, thumbnail, dimensions:"WxH", defaultElements:[{elementId,x,y}]}` creates a map in one transaction. Elements outside bounds → `400`. |
 | API-CAT-06 | P1 | `GET /api/v1/maps` lists map templates for the "new space" picker. |
 | API-CAT-07 | P1 | `POST /api/v1/admin/uploads` returns a presigned S3 PUT URL (`image/png`, `image/webp`, ≤ 2 MB). Returned public URL is then used as `imageUrl`. |
-| API-CAT-08 | P2 | Soft-delete for elements/avatars that are still referenced. |
+| API-CAT-08 | P2 | Soft-delete for elements/avatars that are still referenced. `DELETE /api/v1/admin/avatar/{id}` and `DELETE /api/v1/admin/element/{id}`; unknown or already deleted id → `404`. |
 
 ### 5.4 Spaces
 

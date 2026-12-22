@@ -26,6 +26,8 @@ type Querier interface {
 	CreateSpace(ctx context.Context, arg CreateSpaceParams) error
 	CreateSpaceAreas(ctx context.Context, arg CreateSpaceAreasParams) error
 	CreateUser(ctx context.Context, arg CreateUserParams) error
+	DeleteAvatar(ctx context.Context, id string) (int64, error)
+	DeleteElement(ctx context.Context, id string) (int64, error)
 	DeleteEvent(ctx context.Context, id int64) error
 	DeletePlacement(ctx context.Context, id string) error
 	DeleteSpace(ctx context.Context, id string) error
@@ -50,6 +52,7 @@ type Querier interface {
 	PendingEvents(ctx context.Context) ([]SpaceEvent, error)
 	RevokeRefresh(ctx context.Context, tokenHash string) error
 	SetAvatar(ctx context.Context, arg SetAvatarParams) error
+	SpaceUsesElement(ctx context.Context, arg SpaceUsesElementParams) (bool, error)
 	TrimChatMessages(ctx context.Context, spaceID string) error
 	UpdateElement(ctx context.Context, arg UpdateElementParams) (int64, error)
 	UpdatePassword(ctx context.Context, arg UpdatePasswordParams) error

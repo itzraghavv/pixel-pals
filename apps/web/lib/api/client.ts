@@ -59,7 +59,7 @@ async function read<T>(
   );
 }
 
-const inSpace = (id: string) => ({ params: { path: { id } } });
+const byId = (id: string) => ({ params: { path: { id } } });
 
 export const api = {
   async signIn(username: string, password: string) {
@@ -87,16 +87,16 @@ export const api = {
   spaces: async () => (await read(client.GET("/api/v1/space/all"))).spaces,
   sharedSpaces: async () =>
     (await read(client.GET("/api/v1/space/shared"))).spaces,
-  space: (id: string) => read(client.GET("/api/v1/space/{id}", inSpace(id))),
+  space: (id: string) => read(client.GET("/api/v1/space/{id}", byId(id))),
   createSpace: (
     body: paths["/api/v1/space"]["post"]["requestBody"]["content"]["application/json"],
   ) => read(client.POST("/api/v1/space", { body })),
   deleteSpace: (id: string) =>
-    read(client.DELETE("/api/v1/space/{id}", inSpace(id))),
+    read(client.DELETE("/api/v1/space/{id}", byId(id))),
   saveLayout: (id: string, body: components["schemas"]["LayoutInput"]) =>
-    read(client.PUT("/api/v1/space/{id}/layout", { ...inSpace(id), body })),
+    read(client.PUT("/api/v1/space/{id}/layout", { ...byId(id), body })),
   invite: (id: string) =>
-    read(client.POST("/api/v1/space/{id}/invites", inSpace(id))),
+    read(client.POST("/api/v1/space/{id}/invites", byId(id))),
   acceptInvite: (token: string) =>
     read(
       client.POST("/api/v1/invites/{token}/accept", {
@@ -111,15 +111,19 @@ export const api = {
     ),
   createAvatar: (body: components["schemas"]["AvatarInput"]) =>
     read(client.POST("/api/v1/admin/avatar", { body })),
+  deleteAvatar: (id: string) =>
+    read(client.DELETE("/api/v1/admin/avatar/{id}", byId(id))),
   createElement: (body: components["schemas"]["ElementInput"]) =>
     read(client.POST("/api/v1/admin/element", { body })),
   updateElement: (id: string, imageUrl: string) =>
     read(
       client.PUT("/api/v1/admin/element/{id}", {
-        ...inSpace(id),
+        ...byId(id),
         body: { imageUrl },
       }),
     ),
+  deleteElement: (id: string) =>
+    read(client.DELETE("/api/v1/admin/element/{id}", byId(id))),
   createMap: (body: components["schemas"]["MapInput"]) =>
     read(client.POST("/api/v1/admin/map", { body })),
 

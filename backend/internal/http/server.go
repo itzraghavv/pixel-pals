@@ -110,8 +110,10 @@ func (s *Server) Router() http.Handler {
 			r.Route("/admin", func(r chi.Router) {
 				r.Use(s.requireAdmin)
 				r.Post("/avatar", s.createAvatar)
+				r.Delete("/avatar/{id}", s.deleteAvatar)
 				r.Post("/element", s.createElement)
 				r.Put("/element/{id}", s.updateElement)
+				r.Delete("/element/{id}", s.deleteElement)
 				r.Post("/map", s.createMap)
 				r.Post("/uploads", s.upload)
 			})

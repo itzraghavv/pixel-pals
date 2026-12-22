@@ -36,6 +36,16 @@ func (s *Service) SaveLayout(ctx context.Context, id, uid string, in LayoutInput
 				if e != nil {
 					return e
 				}
+				if el.DeletedAt.Valid {
+					// Saving replaces the whole layout, so elements the space already has must stay valid.
+					used, e := q.SpaceUsesElement(ctx, db.SpaceUsesElementParams{SpaceID: id, ElementID: el.ID})
+					if e != nil {
+						return e
+					}
+					if !used {
+						return Fail(400, "ELEMENT_NOT_FOUND", "Unknown element")
+					}
+				}
 				elements[p.ElementID] = el
 			}
 			if !Fits(*p.X, *p.Y, space.Width, space.Height, el.Width, el.Height) {

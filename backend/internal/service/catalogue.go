@@ -45,6 +45,24 @@ func (s *Service) UpdateElement(ctx context.Context, id, url string) error {
 	}
 	return nil
 }
+
+// DeleteAvatar hides an avatar from the catalogue. People already using it keep it.
+func (s *Service) DeleteAvatar(ctx context.Context, id string) error {
+	n, e := s.Repo.DeleteAvatar(ctx, id)
+	if e == nil && n == 0 {
+		return Fail(404, "AVATAR_NOT_FOUND", "Avatar not found")
+	}
+	return e
+}
+
+// DeleteElement hides an element from the catalogue. Maps and spaces already using it keep it.
+func (s *Service) DeleteElement(ctx context.Context, id string) error {
+	n, e := s.Repo.DeleteElement(ctx, id)
+	if e == nil && n == 0 {
+		return Fail(404, "ELEMENT_NOT_FOUND", "Element not found")
+	}
+	return e
+}
 func (s *Service) CreateMap(ctx context.Context, in MapInput) (string, error) {
 	w, h, e := Dimensions(in.Dimensions)
 	if e != nil {
@@ -57,7 +75,7 @@ func (s *Service) CreateMap(ctx context.Context, in MapInput) (string, error) {
 		}
 		for _, p := range in.DefaultElements {
 			el, e := q.GetElement(ctx, p.ElementID)
-			if Missing(e) {
+			if Missing(e) || e == nil && el.DeletedAt.Valid {
 				return Fail(400, "INVALID_ELEMENT", "Unknown element")
 			}
 			if e != nil {
