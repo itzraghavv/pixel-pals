@@ -6,6 +6,7 @@ export type Space = components["schemas"]["Space"];
 export type SpaceSummary = components["schemas"]["SpaceSummary"];
 export type Element = components["schemas"]["Element"];
 export type Avatar = components["schemas"]["Avatar"];
+export type FocusSummary = components["schemas"]["FocusSummary"];
 export type Me = components["schemas"]["Me"];
 export type ChatHistoryMessage = components["schemas"]["ChatMessage"];
 
@@ -103,6 +104,7 @@ export const api = {
         params: { path: { token } },
       }),
     ),
+  focus: (id: string) => read(client.GET("/api/v1/space/{id}/focus", byId(id))),
   messages: (id: string, before?: string) =>
     read(
       client.GET("/api/v1/space/{id}/messages", {

@@ -10,9 +10,11 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+	"github.com/itzraghavv/pixel-pals/backend/internal/activity"
 	"github.com/itzraghavv/pixel-pals/backend/internal/auth"
 	"github.com/itzraghavv/pixel-pals/backend/internal/service"
 	"github.com/itzraghavv/pixel-pals/backend/internal/store/db"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const (
@@ -31,6 +33,7 @@ type Repository interface {
 	UserByID(context.Context, string) (db.User, error)
 	BulkMetadata(context.Context, []string) ([]db.BulkMetadataRow, error)
 	CreateChatMessage(context.Context, db.CreateChatMessageParams) error
+	AddFocusSeconds(context.Context, db.AddFocusSecondsParams) error
 	TrimChatMessages(context.Context, string) error
 }
 
@@ -39,6 +42,14 @@ type Options struct {
 	Compat          bool
 	AllowOverlap    bool
 	ProximityRadius int
+	// Focus stores shared timers and leaderboards. Focus rooms are off without it.
+	Focus FocusStore
+}
+
+type FocusStore interface {
+	Timer(context.Context, string) (*activity.FocusTimer, error)
+	SetTimer(context.Context, string, *activity.FocusTimer) error
+	AddScore(ctx context.Context, spaceID, userID string, at time.Time, seconds int) error
 }
 
 type Server struct {
@@ -57,6 +68,7 @@ type Server struct {
 	connections sync.WaitGroup
 	roomWorkers sync.WaitGroup
 
+	tasks       tasks
 	chats       chan chatRecord
 	chatsDone   chan struct{}
 	chatCtx     context.Context
@@ -74,6 +86,7 @@ func NewServer(repo Repository, tokens auth.Tokens, options Options, log *slog.L
 	// Separate from ctx so queued messages survive the start of a shutdown.
 	s.chatCtx, s.cancelChats = context.WithCancel(context.Background())
 	go s.writeChats()
+	s.startTasks()
 	s.upgrader.HandshakeTimeout = writeTimeout
 	s.upgrader.CheckOrigin = func(r *http.Request) bool {
 		originsSent := r.Header.Values("Origin")
@@ -102,7 +115,10 @@ func (s *Server) Shutdown() {
 	s.mu.Unlock()
 	s.connections.Wait()
 	s.roomWorkers.Wait()
-	s.drainOnce.Do(s.drainChats)
+	s.drainOnce.Do(func() {
+		s.drainChats()
+		s.drainTasks()
+	})
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, req *http.Request) {
@@ -184,7 +200,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	}()
 	conn.SetPongHandler(func(string) error { return conn.SetReadDeadline(time.Now().Add(pongTimeout)) })
 	_ = conn.SetReadDeadline(time.Now().Add(pongTimeout))
-	moves, chats := newBucket(20, 20), newBucket(5, 10)
+	moves, chats, actions := newBucket(20, 20), newBucket(5, 10), newBucket(5, 10)
 	for {
 		msg, ok, err := s.readMessage(conn)
 		if err != nil {
@@ -211,6 +227,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 			var chat chatRequest
 			if json.Unmarshal(msg.Payload, &chat) == nil && chat.normalize() && chats.allow(time.Now()) {
 				r.call(s.ctx, func() { r.chat(c, chat) })
+			}
+		case "focus":
+			var request focusRequest
+			if s.options.Focus != nil && json.Unmarshal(msg.Payload, &request) == nil && request.normalize() && actions.allow(time.Now()) {
+				r.call(s.ctx, func() { r.focusCommand(c, request) })
 			}
 		case "ping":
 			var ping struct {
@@ -251,6 +272,7 @@ func (s *Server) join(ctx context.Context, c *client, spaceID, token string) (*r
 		return nil, s.joinError(ctx, err)
 	}
 	c.identity = identity{UserID: user.ID, Username: user.Username}
+	c.owner = space.CreatorID == user.ID
 	if user.AvatarID.Valid {
 		metadata, err := s.repo.BulkMetadata(ctx, []string{user.ID})
 		if err != nil {
@@ -272,6 +294,7 @@ func (s *Server) join(ctx context.Context, c *client, spaceID, token string) (*r
 				if err != nil {
 					return
 				}
+				s.loadFocus(ctx, r, spaceID)
 			}
 			if ctx.Err() == nil {
 				err = r.join(c)
@@ -345,6 +368,7 @@ func (s *Server) getRoom(spaceID string) *room {
 	r.proximityRadius = s.options.ProximityRadius
 	r.metrics = s.metrics
 	r.saveChat = func(chat chatMessage) { s.queueChat(chatRecord{spaceID, chat}) }
+	s.bindFocus(r, spaceID)
 	s.rooms[spaceID] = r
 	s.roomWorkers.Add(1)
 	s.metrics.rooms.Inc()
@@ -426,4 +450,36 @@ func (s *Server) writePump(conn *websocket.Conn, c *client) {
 			}
 		}
 	}
+}
+
+func (s *Server) bindFocus(r *room, spaceID string) {
+	store := s.options.Focus
+	if store == nil {
+		return
+	}
+	r.focus.save = func(timer *activity.FocusTimer) {
+		s.later(func(ctx context.Context) error { return store.SetTimer(ctx, spaceID, timer) })
+	}
+	r.focus.credit = func(userID string, at time.Time, seconds int) {
+		s.later(func(ctx context.Context) error {
+			day := pgtype.Date{Time: at.UTC().Truncate(24 * time.Hour), Valid: true}
+			return errors.Join(
+				s.repo.AddFocusSeconds(ctx, db.AddFocusSecondsParams{UserID: userID, Day: day, Seconds: int32(seconds)}),
+				store.AddScore(ctx, spaceID, userID, at, seconds),
+			)
+		})
+	}
+}
+
+// loadFocus restores a timer that outlived its room. Failing to must not block joining.
+func (s *Server) loadFocus(ctx context.Context, r *room, spaceID string) {
+	if s.options.Focus == nil {
+		return
+	}
+	timer, err := s.options.Focus.Timer(ctx, spaceID)
+	if err != nil {
+		s.log.Warn("could not load focus timer", "space_id", spaceID, "error", err)
+		return
+	}
+	r.restoreFocus(timer)
 }

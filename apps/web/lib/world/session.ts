@@ -1,6 +1,7 @@
 import { createStore } from "zustand/vanilla";
 import type { ChatHistoryMessage, Space } from "../api/client";
 import { Emitter } from "../emitter";
+import { focusTimer, type FocusAction, type FocusTimer } from "./focus";
 import {
   Grid,
   parseDimensions,
@@ -34,6 +35,7 @@ export type RoomState = {
   unread: number;
   chatVisible: boolean;
   notice: string | null;
+  focus: FocusTimer | null;
 };
 
 export type WorldEvents = {
@@ -67,6 +69,7 @@ export class WorldSession {
     unread: 0,
     chatVisible: false,
     notice: null,
+    focus: null,
   }));
   space: Space;
 
@@ -140,6 +143,10 @@ export class WorldSession {
     return this.client.send({ type: "chat", payload: { text, channel, to } });
   }
 
+  focusOn(action: FocusAction): boolean {
+    return this.client.send({ type: "focus", payload: action });
+  }
+
   setChatVisible(chatVisible: boolean): void {
     this.store.setState((state) => ({
       chatVisible,
@@ -196,6 +203,8 @@ export class WorldSession {
           players,
           nearby: [],
           notice: null,
+          // A running timer is sent right after this.
+          focus: null,
         });
         this.events.emit("reset", undefined);
         void this.loadHistory();
@@ -237,6 +246,11 @@ export class WorldSession {
         if (!state.chatVisible && message.payload.userId !== state.selfId) {
           this.store.setState({ unread: state.unread + 1 });
         }
+        break;
+      case "focus":
+        this.store.setState({
+          focus: focusTimer(message.payload, Date.now()),
+        });
         break;
       case "space-updated":
         this.options.onLayoutChanged();

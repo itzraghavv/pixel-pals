@@ -97,3 +97,11 @@ INSERT INTO space_elements(id,space_id,element_id,x,y) SELECT unnest(sqlc.arg(id
 DELETE FROM space_area_tiles WHERE space_id=$1;
 -- name: CreateSpaceAreas :exec
 INSERT INTO space_area_tiles(space_id,x,y,area_id) SELECT sqlc.arg(space_id)::text,unnest(sqlc.arg(xs)::int[]),unnest(sqlc.arg(ys)::int[]),unnest(sqlc.arg(area_ids)::text[]);
+-- name: AddFocusSeconds :exec
+INSERT INTO focus_days(user_id,day,seconds) VALUES($1,$2,$3) ON CONFLICT (user_id,day) DO UPDATE SET seconds=focus_days.seconds+EXCLUDED.seconds;
+-- name: ListFocusDays :many
+SELECT day, seconds FROM focus_days WHERE user_id=$1 ORDER BY day DESC LIMIT 400;
+-- name: FocusTotal :one
+SELECT COALESCE(SUM(seconds),0)::bigint FROM focus_days WHERE user_id=$1;
+-- name: Usernames :many
+SELECT id, username FROM users WHERE id=ANY($1::text[]);

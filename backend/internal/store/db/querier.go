@@ -9,6 +9,7 @@ import (
 )
 
 type Querier interface {
+	AddFocusSeconds(ctx context.Context, arg AddFocusSecondsParams) error
 	AddMember(ctx context.Context, arg AddMemberParams) error
 	BulkMetadata(ctx context.Context, dollar_1 []string) ([]BulkMetadataRow, error)
 	ClearSpaceAreas(ctx context.Context, spaceID string) error
@@ -32,6 +33,7 @@ type Querier interface {
 	DeletePlacement(ctx context.Context, id string) error
 	DeleteSpace(ctx context.Context, id string) error
 	EnqueueSpaceEvent(ctx context.Context, spaceID string) error
+	FocusTotal(ctx context.Context, userID string) (int64, error)
 	GetAvatar(ctx context.Context, id string) (Avatar, error)
 	GetElement(ctx context.Context, id string) (Element, error)
 	GetInvite(ctx context.Context, tokenHash string) (SpaceInvite, error)
@@ -45,6 +47,7 @@ type Querier interface {
 	ListAvatars(ctx context.Context) ([]Avatar, error)
 	ListChatMessages(ctx context.Context, arg ListChatMessagesParams) ([]ListChatMessagesRow, error)
 	ListElements(ctx context.Context) ([]Element, error)
+	ListFocusDays(ctx context.Context, userID string) ([]ListFocusDaysRow, error)
 	ListMaps(ctx context.Context) ([]Map, error)
 	ListSharedSpaces(ctx context.Context, userID string) ([]Space, error)
 	ListSpaces(ctx context.Context, creatorID string) ([]Space, error)
@@ -58,6 +61,7 @@ type Querier interface {
 	UpdatePassword(ctx context.Context, arg UpdatePasswordParams) error
 	UserByID(ctx context.Context, id string) (User, error)
 	UserByUsername(ctx context.Context, username string) (User, error)
+	Usernames(ctx context.Context, dollar_1 []string) ([]UsernamesRow, error)
 }
 
 var _ Querier = (*Queries)(nil)

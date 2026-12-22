@@ -34,6 +34,12 @@ type Element struct {
 	DeletedAt pgtype.Timestamptz
 }
 
+type FocusDay struct {
+	UserID  string
+	Day     pgtype.Date
+	Seconds int32
+}
+
 type Map struct {
 	ID           string
 	Name         string

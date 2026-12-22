@@ -11,6 +11,21 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const addFocusSeconds = `-- name: AddFocusSeconds :exec
+INSERT INTO focus_days(user_id,day,seconds) VALUES($1,$2,$3) ON CONFLICT (user_id,day) DO UPDATE SET seconds=focus_days.seconds+EXCLUDED.seconds
+`
+
+type AddFocusSecondsParams struct {
+	UserID  string
+	Day     pgtype.Date
+	Seconds int32
+}
+
+func (q *Queries) AddFocusSeconds(ctx context.Context, arg AddFocusSecondsParams) error {
+	_, err := q.db.Exec(ctx, addFocusSeconds, arg.UserID, arg.Day, arg.Seconds)
+	return err
+}
+
 const addMember = `-- name: AddMember :exec
 INSERT INTO space_members(space_id,user_id,role) VALUES($1,$2,$3) ON CONFLICT DO NOTHING
 `
@@ -400,6 +415,17 @@ func (q *Queries) EnqueueSpaceEvent(ctx context.Context, spaceID string) error {
 	return err
 }
 
+const focusTotal = `-- name: FocusTotal :one
+SELECT COALESCE(SUM(seconds),0)::bigint FROM focus_days WHERE user_id=$1
+`
+
+func (q *Queries) FocusTotal(ctx context.Context, userID string) (int64, error) {
+	row := q.db.QueryRow(ctx, focusTotal, userID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const getAvatar = `-- name: GetAvatar :one
 SELECT id, name, image_url, created_at, deleted_at FROM avatars WHERE id=$1
 `
@@ -727,6 +753,35 @@ func (q *Queries) ListElements(ctx context.Context) ([]Element, error) {
 	return items, nil
 }
 
+const listFocusDays = `-- name: ListFocusDays :many
+SELECT day, seconds FROM focus_days WHERE user_id=$1 ORDER BY day DESC LIMIT 400
+`
+
+type ListFocusDaysRow struct {
+	Day     pgtype.Date
+	Seconds int32
+}
+
+func (q *Queries) ListFocusDays(ctx context.Context, userID string) ([]ListFocusDaysRow, error) {
+	rows, err := q.db.Query(ctx, listFocusDays, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListFocusDaysRow{}
+	for rows.Next() {
+		var i ListFocusDaysRow
+		if err := rows.Scan(&i.Day, &i.Seconds); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listMaps = `-- name: ListMaps :many
 SELECT id, name, width, height, thumbnail_url FROM maps ORDER BY id
 `
@@ -977,4 +1032,33 @@ func (q *Queries) UserByUsername(ctx context.Context, username string) (User, er
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const usernames = `-- name: Usernames :many
+SELECT id, username FROM users WHERE id=ANY($1::text[])
+`
+
+type UsernamesRow struct {
+	ID       string
+	Username string
+}
+
+func (q *Queries) Usernames(ctx context.Context, dollar_1 []string) ([]UsernamesRow, error) {
+	rows, err := q.db.Query(ctx, usernames, dollar_1)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []UsernamesRow{}
+	for rows.Next() {
+		var i UsernamesRow
+		if err := rows.Scan(&i.ID, &i.Username); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
