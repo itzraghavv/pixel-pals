@@ -1,6 +1,19 @@
 # 03 — Frontend PRD
 
-**Status:** Draft · **App:** `web` · **Stack:** Next.js (App Router) + TypeScript + Phaser 3
+**Status:** P0 and P1 implemented · **App:** `web` · **Stack:** Next.js (App Router) + TypeScript + Phaser 3
+
+> **Implementation notes**
+>
+> | Requirement | Status |
+> | --- | --- |
+> | P0 and P1 | Done, except where noted below. |
+> | FE-WORLD-12 (P2) | Done, with breadth-first search instead of A*. |
+> | FE-WORLD-11, FE-EDIT-05 (P2) | Not built. Dashboard previews are drawn from the saved layout instead. |
+> | FE-ADM-01 | Add avatars and elements, and replace element images. The API has no way to delete either. |
+> | FE-Q-01 | ESLint and types run in the manual Web workflow. Prettier runs locally with `pnpm format`. |
+> | `media` store, A/V tiles | Not built. They belong to the A/V stretch goal. |
+>
+> Differences from the plan below: route protection runs in the browser, because the refresh cookie is only sent to `/api/v1/auth` and Next.js cannot see it; the few UI components are written with Tailwind instead of shadcn/ui; the sprites are original, so no outside art needs credit. The editor saves through a new `PUT /space/{id}/layout`, which replaces the layout in one transaction.
 
 ## 1. Goals
 

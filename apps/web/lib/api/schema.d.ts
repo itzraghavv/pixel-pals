@@ -344,6 +344,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/space/shared": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Spaces the caller joined by invite. */
+        get: operations["listSharedSpaces"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/space/{id}": {
         parameters: {
             query?: never;
@@ -391,6 +408,23 @@ export interface paths {
         put?: never;
         /** @description Owner only. Shareable invite expires after seven days; stored hashed. */
         post: operations["createInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/space/{id}/layout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Owner only. Replaces every placement and private area atomically and enqueues one space.updated. Placement IDs change. */
+        put: operations["saveLayout"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -543,6 +577,22 @@ export interface components {
             name: string;
             dimensions: string;
             elements: components["schemas"]["PlacedElement"][];
+            /** @enum {string} */
+            role: "owner" | "member";
+            areas: components["schemas"]["AreaTile"][];
+        };
+        AreaTile: {
+            x: number;
+            y: number;
+            areaId: string;
+        };
+        LayoutInput: {
+            elements: {
+                elementId: string;
+                x: number;
+                y: number;
+            }[];
+            areas: components["schemas"]["AreaTile"][];
         };
         AddPlacement: {
             spaceId: string;
@@ -1254,6 +1304,37 @@ export interface operations {
             };
         };
     };
+    listSharedSpaces: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        spaces: components["schemas"]["SpaceSummary"][];
+                    };
+                };
+            };
+            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. Compatibility errors are documented per operation. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getSpace: {
         parameters: {
             query?: never;
@@ -1408,6 +1489,41 @@ export interface operations {
                         token: string;
                         acceptPath: string;
                     };
+                };
+            };
+            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. Compatibility errors are documented per operation. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    saveLayout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LayoutInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Message"];
                 };
             };
             /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. Compatibility errors are documented per operation. */

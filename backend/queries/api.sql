@@ -81,3 +81,13 @@ DELETE FROM chat_messages c WHERE c.space_id=$1 AND c.id < (SELECT k.id FROM cha
 -- name: ListChatMessages :many
 SELECT c.id,c.user_id,u.username,c.body,c.created_at FROM chat_messages c JOIN users u ON u.id=c.user_id
 WHERE c.space_id=$1 AND (sqlc.arg(before)::text='' OR c.id < sqlc.arg(before)::text) ORDER BY c.id DESC LIMIT $2;
+-- name: ListSharedSpaces :many
+SELECT s.* FROM spaces s JOIN space_members m ON m.space_id=s.id WHERE m.user_id=$1 AND s.creator_id<>$1 ORDER BY s.id;
+-- name: ClearSpaceElements :exec
+DELETE FROM space_elements WHERE space_id=$1;
+-- name: CreatePlacements :exec
+INSERT INTO space_elements(id,space_id,element_id,x,y) SELECT unnest(sqlc.arg(ids)::text[]),sqlc.arg(space_id)::text,unnest(sqlc.arg(element_ids)::text[]),unnest(sqlc.arg(xs)::int[]),unnest(sqlc.arg(ys)::int[]);
+-- name: ClearSpaceAreas :exec
+DELETE FROM space_area_tiles WHERE space_id=$1;
+-- name: CreateSpaceAreas :exec
+INSERT INTO space_area_tiles(space_id,x,y,area_id) SELECT sqlc.arg(space_id)::text,unnest(sqlc.arg(xs)::int[]),unnest(sqlc.arg(ys)::int[]),unnest(sqlc.arg(area_ids)::text[]);

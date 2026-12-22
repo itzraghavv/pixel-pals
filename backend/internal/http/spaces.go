@@ -3,6 +3,7 @@ package httpapi
 import (
 	"github.com/go-chi/chi/v5"
 	"github.com/itzraghavv/pixel-pals/backend/internal/service"
+	"github.com/itzraghavv/pixel-pals/backend/internal/store/db"
 	"net/http"
 )
 
@@ -24,23 +25,53 @@ func (s *Server) listSpaces(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, e)
 		return
 	}
-	out := make([]any, 0, len(rows))
-	for _, v := range rows {
-		out = append(out, map[string]any{"id": v.ID, "name": v.Name, "thumbnail": v.ThumbnailUrl, "dimensions": service.Dim(v.Width, v.Height)})
-	}
-	s.json(w, 200, map[string]any{"spaces": out})
+	s.json(w, 200, spacesDTO(rows))
 }
-func (s *Server) getSpace(w http.ResponseWriter, r *http.Request) {
-	space, placements, e := s.Service.GetSpace(r.Context(), chi.URLParam(r, "id"), user(r).Subject)
+func (s *Server) sharedSpaces(w http.ResponseWriter, r *http.Request) {
+	rows, e := s.Service.SharedSpaces(r.Context(), user(r).Subject)
 	if e != nil {
 		s.fail(w, e)
 		return
 	}
-	out := make([]any, 0, len(placements))
-	for _, p := range placements {
+	s.json(w, 200, spacesDTO(rows))
+}
+func spacesDTO(rows []db.Space) map[string]any {
+	out := make([]any, 0, len(rows))
+	for _, v := range rows {
+		out = append(out, map[string]any{"id": v.ID, "name": v.Name, "thumbnail": v.ThumbnailUrl, "dimensions": service.Dim(v.Width, v.Height)})
+	}
+	return map[string]any{"spaces": out}
+}
+func (s *Server) saveLayout(w http.ResponseWriter, r *http.Request) {
+	var in service.LayoutInput
+	if !s.decode(w, r, &in) {
+		return
+	}
+	if e := s.Service.SaveLayout(r.Context(), chi.URLParam(r, "id"), user(r).Subject, in); e != nil {
+		s.fail(w, e)
+		return
+	}
+	s.json(w, 200, map[string]string{"message": "Layout saved"})
+}
+func (s *Server) getSpace(w http.ResponseWriter, r *http.Request) {
+	space, e := s.Service.GetSpace(r.Context(), chi.URLParam(r, "id"), user(r).Subject)
+	if e != nil {
+		s.fail(w, e)
+		return
+	}
+	out := make([]any, 0, len(space.Elements))
+	for _, p := range space.Elements {
 		out = append(out, map[string]any{"id": p.ID, "x": p.X, "y": p.Y, "element": map[string]any{"id": p.ElementID, "width": p.Width, "height": p.Height, "static": p.Static, "imageUrl": p.ImageUrl}})
 	}
-	s.json(w, 200, map[string]any{"id": space.ID, "name": space.Name, "dimensions": service.Dim(space.Width, space.Height), "elements": out})
+	areas := make([]any, 0, len(space.Areas))
+	for _, a := range space.Areas {
+		areas = append(areas, map[string]any{"x": a.X, "y": a.Y, "areaId": a.AreaID})
+	}
+	role := "member"
+	if space.CreatorID == user(r).Subject {
+		role = "owner"
+	}
+	s.json(w, 200, map[string]any{"id": space.ID, "name": space.Name, "role": role, "dimensions": service.Dim(space.Width, space.Height), "elements": out, "areas": areas})
 }
 func (s *Server) deleteSpace(w http.ResponseWriter, r *http.Request) {
 	if e := s.Service.DeleteSpace(r.Context(), chi.URLParam(r, "id"), user(r).Subject); e != nil {

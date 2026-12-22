@@ -11,6 +11,8 @@ import (
 type Querier interface {
 	AddMember(ctx context.Context, arg AddMemberParams) error
 	BulkMetadata(ctx context.Context, dollar_1 []string) ([]BulkMetadataRow, error)
+	ClearSpaceAreas(ctx context.Context, spaceID string) error
+	ClearSpaceElements(ctx context.Context, spaceID string) error
 	ConsumeRefresh(ctx context.Context, tokenHash string) (string, error)
 	CreateAvatar(ctx context.Context, arg CreateAvatarParams) error
 	CreateChatMessage(ctx context.Context, arg CreateChatMessageParams) error
@@ -19,8 +21,10 @@ type Querier interface {
 	CreateMap(ctx context.Context, arg CreateMapParams) error
 	CreateMapElement(ctx context.Context, arg CreateMapElementParams) error
 	CreatePlacement(ctx context.Context, arg CreatePlacementParams) error
+	CreatePlacements(ctx context.Context, arg CreatePlacementsParams) error
 	CreateRefresh(ctx context.Context, arg CreateRefreshParams) error
 	CreateSpace(ctx context.Context, arg CreateSpaceParams) error
+	CreateSpaceAreas(ctx context.Context, arg CreateSpaceAreasParams) error
 	CreateUser(ctx context.Context, arg CreateUserParams) error
 	DeleteEvent(ctx context.Context, id int64) error
 	DeletePlacement(ctx context.Context, id string) error
@@ -40,6 +44,7 @@ type Querier interface {
 	ListChatMessages(ctx context.Context, arg ListChatMessagesParams) ([]ListChatMessagesRow, error)
 	ListElements(ctx context.Context) ([]Element, error)
 	ListMaps(ctx context.Context) ([]Map, error)
+	ListSharedSpaces(ctx context.Context, userID string) ([]Space, error)
 	ListSpaces(ctx context.Context, creatorID string) ([]Space, error)
 	LockSpace(ctx context.Context, id string) (Space, error)
 	PendingEvents(ctx context.Context) ([]SpaceEvent, error)

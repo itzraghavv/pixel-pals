@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"github.com/itzraghavv/pixel-pals/backend/internal/auth"
 	"github.com/itzraghavv/pixel-pals/backend/internal/platform"
@@ -81,46 +82,50 @@ func seed(ctx context.Context, repo *store.Postgres) error {
 	if e != nil {
 		return e
 	}
+	var data seedData
+	if e = json.Unmarshal(seedJSON, &data); e != nil {
+		return e
+	}
 	return repo.Transaction(ctx, func(q db.Querier) error {
 		// A transaction and stable IDs make repeated local seeding safe.
-		if _, e := q.GetAvatar(ctx, "seed-avatar"); service.Missing(e) {
-			if e = q.CreateAvatar(ctx, db.CreateAvatarParams{ID: "seed-avatar", Name: "Explorer", ImageUrl: "https://placehold.co/32x32/png"}); e != nil {
+		for _, a := range data.Avatars {
+			_, e := q.GetAvatar(ctx, a.ID)
+			if e = createMissing(e, func() error {
+				return q.CreateAvatar(ctx, db.CreateAvatarParams{ID: a.ID, Name: a.Name, ImageUrl: a.ImageURL})
+			}); e != nil {
 				return e
 			}
-		} else if e != nil {
-			return e
 		}
-		if _, e := q.GetElement(ctx, "seed-wall"); service.Missing(e) {
-			if e = q.CreateElement(ctx, db.CreateElementParams{ID: "seed-wall", Width: 1, Height: 1, Static: true, ImageUrl: "https://placehold.co/32x32/png"}); e != nil {
+		for _, el := range data.Elements {
+			_, e := q.GetElement(ctx, el.ID)
+			if e = createMissing(e, func() error {
+				return q.CreateElement(ctx, db.CreateElementParams{ID: el.ID, Width: el.Width, Height: el.Height, Static: el.Static, ImageUrl: el.ImageURL})
+			}); e != nil {
 				return e
 			}
-		} else if e != nil {
-			return e
+		}
+		for _, m := range data.Maps {
+			_, e := q.GetMap(ctx, m.ID)
+			if e = createMissing(e, func() error { return seedMap(ctx, q, m) }); e != nil {
+				return e
+			}
 		}
 		for _, u := range []struct{ id, name, role string }{{"seed-admin", "demo-admin", "admin"}, {"seed-user", "demo-user", "user"}} {
-			if _, e := q.UserByUsername(ctx, u.name); service.Missing(e) {
-				if e = q.CreateUser(ctx, db.CreateUserParams{ID: u.id, Username: u.name, PasswordHash: hash, Role: u.role}); e != nil {
-					return e
-				}
-			} else if e != nil {
-				return e
-			}
-		}
-		for _, m := range []struct {
-			id, name string
-			w, h     int32
-		}{{"seed-lounge", "Lounge", 20, 20}, {"seed-garden", "Garden", 30, 20}} {
-			if _, e := q.GetMap(ctx, m.id); service.Missing(e) {
-				if e = q.CreateMap(ctx, db.CreateMapParams{ID: m.id, Name: m.name, Width: m.w, Height: m.h}); e != nil {
-					return e
-				}
-				if e = q.CreateMapElement(ctx, db.CreateMapElementParams{ID: m.id + "-wall", MapID: m.id, ElementID: "seed-wall", X: 0, Y: 0}); e != nil {
-					return e
-				}
-			} else if e != nil {
+			_, e := q.UserByUsername(ctx, u.name)
+			if e = createMissing(e, func() error {
+				return q.CreateUser(ctx, db.CreateUserParams{ID: u.id, Username: u.name, PasswordHash: hash, Role: u.role})
+			}); e != nil {
 				return e
 			}
 		}
 		return nil
 	})
+}
+
+// createMissing calls create only when the lookup that returned err found nothing.
+func createMissing(err error, create func() error) error {
+	if service.Missing(err) {
+		return create()
+	}
+	return err
 }
