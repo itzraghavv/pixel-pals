@@ -1,15 +1,39 @@
-.PHONY: api realtime test migrate seed generate infra
+# Go targets read backend/.env (copy backend/.env.example) when it exists.
+-include backend/.env
+export
+
+AIR := go run github.com/air-verse/air@v1.62.0 -build.bin
+.PHONY: up down observe dev dev-api dev-realtime dev-web api realtime test lint migrate seed generate infra
+up:
+	docker compose up --build -d
+down:
+	docker compose down
+observe:
+	OTEL_EXPORTER_OTLP_ENDPOINT=http://tempo:4318 docker compose --profile observability up --build -d
+dev: infra migrate
+	$(MAKE) -j3 dev-api dev-realtime dev-web
+dev-api:
+	cd backend && $(AIR) ./tmp/api -build.cmd "go build -o ./tmp/api ./cmd/api" -build.exclude_dir tmp
+dev-realtime:
+	cd backend && $(AIR) ./tmp/realtime -build.cmd "go build -o ./tmp/realtime ./cmd/realtime" -build.exclude_dir tmp
+dev-web:
+	pnpm --filter web dev
 api:
 	cd backend && go run ./cmd/api
 realtime:
 	cd backend && go run ./cmd/realtime
 test:
 	cd backend && go test -race ./...
+lint:
+	cd backend && golangci-lint run ./...
+	pnpm lint
 migrate:
 	cd backend && go run ./cmd/palsctl migrate
 seed:
 	cd backend && go run ./cmd/palsctl seed
 generate:
 	cd backend && go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.29.0 generate
+	pnpm dlx openapi-typescript@7.6.1 backend/api/openapi.yaml -o apps/web/lib/api/schema.d.ts
 infra:
-	docker compose up -d postgres redis minio minio-init
+	docker compose up -d --wait postgres redis storage
+	docker compose up storage-init
