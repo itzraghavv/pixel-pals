@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+	"github.com/itzraghavv/pixel-pals/backend/internal/activity"
 	"github.com/itzraghavv/pixel-pals/backend/internal/pal"
 )
 
@@ -98,6 +99,7 @@ type room struct {
 	saveXP          func(userID string, points int)
 	saveCare        func(userID, action string)
 	focus           roomFocus
+	replay          roomReplay
 	now             func() time.Time
 }
 
@@ -119,6 +121,9 @@ func (r *room) run(ctx context.Context, idle time.Duration) {
 		select {
 		case <-ctx.Done():
 			r.recordAllFocus()
+			if len(r.players) > 0 {
+				r.record(activity.ReplayEvent{Type: "snapshot"})
+			}
 			for _, player := range r.players {
 				player.client.stop(closeReason{1012, "Service restart"})
 			}
@@ -128,6 +133,7 @@ func (r *room) run(ctx context.Context, idle time.Duration) {
 		case <-ticker.C:
 			r.tickFocus()
 			r.tickPals()
+			r.tickReplay()
 		case command := <-r.commands:
 			wasEmpty := len(r.players) == 0
 			command.run()
@@ -195,6 +201,14 @@ func (r *room) join(c *client) error {
 	r.players[c.UserID] = participant{client: c, position: position, direction: "down"}
 	r.proximityDirty = true
 	r.broadcast(c.UserID, message{"user-joined", self})
+	if r.replay.on {
+		r.send(c, recording(true))
+		if r.now().Sub(r.replay.snapshotAt) >= snapshotEvery {
+			r.snapshot()
+		} else {
+			r.recordJoin(r.players[c.UserID])
+		}
+	}
 	if r.focusMember(c.UserID) {
 		r.recordFocus(c.UserID) // A replaced session keeps what it earned.
 		r.focus.since[c.UserID] = r.now()
@@ -247,10 +261,12 @@ func (r *room) move(c *client, target point) {
 		return
 	}
 	r.proximityDirty = r.proximityDirty || r.proximityEdgesChanged(c.UserID, player.position, target)
+	from := player.position
 	player.position = target
 	player.direction = dir
 	r.players[c.UserID] = player
 	r.broadcastMovement(player, c.UserID)
+	r.recordMove(from, player)
 }
 
 func (r *room) rejectMove(c *client) {
@@ -324,6 +340,7 @@ func (r *room) broadcast(except string, msg message) {
 
 // departed runs while the player is still in the room, just before removal.
 func (r *room) departed(userID string) {
+	r.recordLeave(userID)
 	r.recordFocus(userID)
 	delete(r.focus.since, userID)
 }

@@ -50,6 +50,13 @@ type Options struct {
 	Focus FocusStore
 	// Care limits the experience from petting and feeding. Care earns none without it.
 	Care CareStore
+	// Replay keeps recorded events. Spaces are not recorded without it.
+	Replay ReplayStore
+}
+
+type ReplayStore interface {
+	Append(context.Context, string, activity.ReplayEvent) error
+	Delete(context.Context, string) error
 }
 
 type CareStore interface {
@@ -317,6 +324,7 @@ func (s *Server) join(ctx context.Context, c *client, spaceID, token string) (*r
 					return
 				}
 				s.loadFocus(ctx, r, spaceID)
+				r.replay.on = space.ReplayEnabled
 			}
 			if ctx.Err() == nil {
 				err = r.join(c)
@@ -392,6 +400,7 @@ func (s *Server) getRoom(spaceID string) *room {
 	r.saveChat = func(chat chatMessage) { s.queueChat(chatRecord{spaceID, chat}) }
 	s.bindFocus(r, spaceID)
 	s.bindPals(r)
+	s.bindReplay(r, spaceID)
 	s.rooms[spaceID] = r
 	s.roomWorkers.Add(1)
 	s.metrics.rooms.Inc()
@@ -539,5 +548,18 @@ func (s *Server) care(r *room, c *client, request palRequest) {
 	}
 	if first {
 		r.call(s.ctx, func() { r.rewardCare(request.UserID) })
+	}
+}
+
+func (s *Server) bindReplay(r *room, spaceID string) {
+	store := s.options.Replay
+	if store == nil {
+		return
+	}
+	r.replay.append = func(event activity.ReplayEvent) {
+		s.later(func(ctx context.Context) error { return store.Append(ctx, spaceID, event) })
+	}
+	r.replay.erase = func() {
+		s.later(func(ctx context.Context) error { return store.Delete(ctx, spaceID) })
 	}
 }

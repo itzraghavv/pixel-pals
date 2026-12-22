@@ -115,6 +115,7 @@ export function World({ space, reload }: { space: Space; reload: () => void }) {
           Leave
         </Link>
         <h1 className="mr-auto text-2xl wrap-anywhere">{space.name}</h1>
+        <RecordingControls session={session} space={space} reload={reload} />
         {space.role === "owner" && (
           <Link
             href={`/space/${space.id}/edit`}
@@ -152,6 +153,61 @@ export function World({ space, reload }: { space: Space; reload: () => void }) {
       </main>
       <SidePanel session={session} isOwner={space.role === "owner"} />
     </div>
+  );
+}
+
+function RecordingControls({
+  session,
+  space,
+  reload,
+}: {
+  session: WorldSession;
+  space: Space;
+  reload: () => void;
+}) {
+  const recording = useStore(session.store, (state) => state.recording);
+  const [failed, setFailed] = useState(false);
+  const toggle = async () => {
+    setFailed(false);
+    try {
+      await api.setReplay(space.id, !space.replayEnabled);
+      reload();
+    } catch {
+      setFailed(true);
+    }
+  };
+  return (
+    <>
+      {recording && (
+        <p className="flex items-center gap-2 bg-coral px-2">
+          <span aria-hidden className="size-3 bg-ink" />
+          Recording for replay
+        </p>
+      )}
+      {space.replayEnabled && (
+        <Link
+          href={`/space/${space.id}/replay`}
+          className="underline underline-offset-4"
+        >
+          Watch replay
+        </Link>
+      )}
+      {space.role === "owner" && (
+        <button
+          type="button"
+          title={
+            space.replayEnabled
+              ? "Stops recording and erases what was recorded"
+              : "Keeps 24 hours of movement and space chat for members to watch"
+          }
+          onClick={() => void toggle()}
+          className="underline underline-offset-4"
+        >
+          {space.replayEnabled ? "Turn replay off" : "Turn replay on"}
+        </button>
+      )}
+      {failed && <p role="alert">Replay could not be changed.</p>}
+    </>
   );
 }
 

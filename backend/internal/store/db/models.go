@@ -74,13 +74,14 @@ type RefreshToken struct {
 }
 
 type Space struct {
-	ID           string
-	Name         string
-	Width        int32
-	Height       int32
-	ThumbnailUrl string
-	CreatorID    string
-	CreatedAt    pgtype.Timestamptz
+	ID            string
+	Name          string
+	Width         int32
+	Height        int32
+	ThumbnailUrl  string
+	CreatorID     string
+	CreatedAt     pgtype.Timestamptz
+	ReplayEnabled bool
 }
 
 type SpaceAreaTile struct {

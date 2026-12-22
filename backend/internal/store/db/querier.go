@@ -59,6 +59,7 @@ type Querier interface {
 	PetPal(ctx context.Context, userID string) error
 	RevokeRefresh(ctx context.Context, tokenHash string) error
 	SetAvatar(ctx context.Context, arg SetAvatarParams) error
+	SetSpaceReplay(ctx context.Context, arg SetSpaceReplayParams) error
 	SpaceUsesElement(ctx context.Context, arg SpaceUsesElementParams) (bool, error)
 	TrimChatMessages(ctx context.Context, spaceID string) error
 	UpdateElement(ctx context.Context, arg UpdateElementParams) (int64, error)
