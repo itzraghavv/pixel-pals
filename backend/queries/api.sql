@@ -116,3 +116,5 @@ UPDATE pals SET xp=xp+sqlc.arg(points)::bigint WHERE user_id=sqlc.arg(user_id);
 UPDATE pals SET petted_at=now() WHERE user_id=$1;
 -- name: FeedPal :exec
 UPDATE pals SET fed_at=now() WHERE user_id=$1;
+-- name: SetSpaceReplay :exec
+UPDATE spaces SET replay_enabled=$2 WHERE id=$1;

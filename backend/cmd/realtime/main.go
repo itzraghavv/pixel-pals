@@ -62,8 +62,9 @@ func run(log *slog.Logger) error {
 
 	ws := realtime.NewServer(store.New(pool), auth.Tokens{Secret: []byte(c.JWTSecret)}, realtime.Options{
 		Origins: c.Origins, Compat: c.Compat, AllowOverlap: c.AllowOverlap, ProximityRadius: c.ProximityRadius,
-		Focus: activity.Focus{Client: redisClient},
-		Care:  activity.Care{Client: redisClient},
+		Focus:  activity.Focus{Client: redisClient},
+		Care:   activity.Care{Client: redisClient},
+		Replay: activity.Replay{Client: redisClient},
 	}, log)
 	updatesDone := make(chan struct{})
 	go func() {

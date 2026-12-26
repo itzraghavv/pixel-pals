@@ -52,6 +52,13 @@ type Options struct {
 	Focus FocusStore
 	// Care limits the experience from petting, feeding and chat. Care earns none without it.
 	Care CareStore
+	// Replay keeps recorded events. Spaces are not recorded without it.
+	Replay ReplayStore
+}
+
+type ReplayStore interface {
+	Append(context.Context, string, activity.ReplayEvent) error
+	Delete(context.Context, string) error
 }
 
 type CareStore interface {
@@ -81,7 +88,8 @@ type Server struct {
 	connections sync.WaitGroup
 	roomWorkers sync.WaitGroup
 
-	tasks       tasks
+	tasks       *tasks
+	recordings  *tasks // apart, because footsteps are many and must not push out other records
 	chats       chan chatRecord
 	chatsDone   chan struct{}
 	chatMu      sync.Mutex
@@ -102,7 +110,7 @@ func NewServer(repo Repository, tokens auth.Tokens, options Options, log *slog.L
 	// Separate from ctx so queued messages survive the start of a shutdown.
 	s.chatCtx, s.cancelChats = context.WithCancel(context.Background())
 	go s.writeChats()
-	s.startTasks()
+	s.tasks, s.recordings = s.startTasks(), s.startTasks()
 	s.upgrader.HandshakeTimeout = writeTimeout
 	s.upgrader.CheckOrigin = func(r *http.Request) bool {
 		originsSent := r.Header.Values("Origin")
@@ -133,7 +141,11 @@ func (s *Server) Shutdown() {
 	s.roomWorkers.Wait()
 	s.drainOnce.Do(func() {
 		s.drainChats()
-		s.drainTasks()
+		var draining sync.WaitGroup
+		for _, t := range []*tasks{s.tasks, s.recordings} {
+			draining.Go(t.drain)
+		}
+		draining.Wait()
 	})
 }
 
@@ -323,6 +335,7 @@ func (s *Server) join(ctx context.Context, c *client, spaceID, token string) (*r
 					return
 				}
 				s.loadFocus(ctx, r, spaceID)
+				r.replay.on = space.ReplayEnabled
 			}
 			if ctx.Err() == nil {
 				err = r.join(c)
@@ -398,6 +411,7 @@ func (s *Server) getRoom(spaceID string) *room {
 	r.saveChat = func(chat chatMessage) { s.queueChat(chatRecord{spaceID, chat}) }
 	s.bindFocus(r, spaceID)
 	s.bindPals(r)
+	s.bindReplay(r, spaceID)
 	s.rooms[spaceID] = r
 	s.roomWorkers.Add(1)
 	s.metrics.rooms.Inc()
@@ -571,4 +585,17 @@ func (s *Server) reloadFocus(r *room, spaceID string) {
 		return
 	}
 	r.call(s.ctx, func() { r.focusLoaded(timer) })
+}
+
+func (s *Server) bindReplay(r *room, spaceID string) {
+	store := s.options.Replay
+	if store == nil {
+		return
+	}
+	r.replay.append = func(event activity.ReplayEvent) {
+		s.enqueue(s.recordings, func(ctx context.Context) error { return store.Append(ctx, spaceID, event) })
+	}
+	r.replay.erase = func() {
+		s.enqueue(s.recordings, func(ctx context.Context) error { return store.Delete(ctx, spaceID) })
+	}
 }

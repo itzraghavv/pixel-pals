@@ -110,6 +110,28 @@ export const api = {
       }),
     ),
   focus: (id: string) => read(client.GET("/api/v1/space/{id}/focus", byId(id))),
+  /** Every recorded event still kept, oldest first. */
+  async replay(id: string) {
+    const events: components["schemas"]["ReplayEvent"][] = [];
+    for (;;) {
+      const page = await read(
+        client.GET("/api/v1/space/{id}/replay", {
+          params: { path: { id }, query: { after: events.at(-1)?.id } },
+        }),
+      );
+      events.push(...page.events);
+      // The stream is capped near 20,000, so this only guards against a busy room.
+      if (!page.hasMore || events.length >= 30_000)
+        return { enabled: page.enabled, events };
+    }
+  },
+  setReplay: (id: string, enabled: boolean) =>
+    read(
+      client.PUT("/api/v1/space/{id}/replay", {
+        ...byId(id),
+        body: { enabled },
+      }),
+    ),
   messages: (id: string, before?: string) =>
     read(
       client.GET("/api/v1/space/{id}/messages", {

@@ -38,6 +38,7 @@ export type ServerMessage =
   | { type: "chat"; payload: ChatMessage }
   | { type: "space-updated"; payload: Record<string, never> }
   | { type: "focus"; payload: FocusState }
+  | { type: "recording"; payload: { enabled: boolean } }
   | { type: "pal"; payload: { userId: string; pal: PalView } }
   | {
       type: "pal-reaction";

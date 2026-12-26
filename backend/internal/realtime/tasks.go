@@ -20,13 +20,13 @@ type tasks struct {
 	cancel context.CancelFunc
 }
 
-func (s *Server) startTasks() {
-	s.tasks = tasks{queue: make(chan func(context.Context) error, taskQueueSize), done: make(chan struct{})}
-	s.tasks.ctx, s.tasks.cancel = context.WithCancel(context.Background())
+func (s *Server) startTasks() *tasks {
+	t := &tasks{queue: make(chan func(context.Context) error, taskQueueSize), done: make(chan struct{})}
+	t.ctx, t.cancel = context.WithCancel(context.Background())
 	go func() {
-		defer close(s.tasks.done)
-		for task := range s.tasks.queue {
-			ctx, cancel := context.WithTimeout(s.tasks.ctx, taskTimeout)
+		defer close(t.done)
+		for task := range t.queue {
+			ctx, cancel := context.WithTimeout(t.ctx, taskTimeout)
 			if err := task(ctx); err != nil {
 				s.metrics.tasksLost.Inc()
 				s.log.Error("realtime background write failed", "error", err)
@@ -34,23 +34,26 @@ func (s *Server) startTasks() {
 			cancel()
 		}
 	}()
+	return t
 }
 
 // later never blocks: a full queue drops the write and counts it.
-func (s *Server) later(task func(context.Context) error) {
+func (s *Server) later(task func(context.Context) error) { s.enqueue(s.tasks, task) }
+
+func (s *Server) enqueue(t *tasks, task func(context.Context) error) {
 	select {
-	case s.tasks.queue <- task:
+	case t.queue <- task:
 	default:
 		s.metrics.tasksLost.Inc()
 		s.log.Warn("realtime background queue full")
 	}
 }
 
-// drainTasks runs after every room has stopped.
-func (s *Server) drainTasks() {
-	timer := time.AfterFunc(taskDrainTimeout, s.tasks.cancel)
+// drain runs after every room has stopped.
+func (t *tasks) drain() {
+	timer := time.AfterFunc(taskDrainTimeout, t.cancel)
 	defer timer.Stop()
-	defer s.tasks.cancel()
-	close(s.tasks.queue)
-	<-s.tasks.done
+	defer t.cancel()
+	close(t.queue)
+	<-t.done
 }

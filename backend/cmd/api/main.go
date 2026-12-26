@@ -85,6 +85,7 @@ func run(log *slog.Logger) error {
 	}}
 	api.RateLimit = platform.LimitSignIn(redisClient)
 	api.Leaderboard = activity.Focus{Client: redisClient}.Leaderboard
+	api.Replay = activity.Replay{Client: redisClient}
 	uploads, e := storage.New(c)
 	if e != nil {
 		return e
