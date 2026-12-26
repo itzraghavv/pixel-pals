@@ -13,6 +13,7 @@ type Avatar struct {
 	Name      string
 	ImageUrl  string
 	CreatedAt pgtype.Timestamptz
+	DeletedAt pgtype.Timestamptz
 }
 
 type ChatMessage struct {
@@ -30,6 +31,7 @@ type Element struct {
 	Static    bool
 	ImageUrl  string
 	CreatedAt pgtype.Timestamptz
+	DeletedAt pgtype.Timestamptz
 }
 
 type Map struct {

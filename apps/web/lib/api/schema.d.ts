@@ -242,6 +242,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/avatar/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Admin only. Removes the avatar from the catalogue; people already using it keep it. Unknown or already deleted: 404. */
+        delete: operations["deleteAvatar"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/element": {
         parameters: {
             query?: never;
@@ -270,7 +287,8 @@ export interface paths {
         /** @description Admin only. Unknown element: 404. */
         put: operations["updateElement"];
         post?: never;
-        delete?: never;
+        /** @description Admin only. Removes the element from the catalogue; maps and spaces already using it keep it. Unknown or already deleted: 404. */
+        delete: operations["deleteElement"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1103,6 +1121,37 @@ export interface operations {
             };
         };
     };
+    deleteAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Message"];
+                };
+            };
+            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. Compatibility errors are documented per operation. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     createElement: {
         parameters: {
             query?: never;
@@ -1155,6 +1204,37 @@ export interface operations {
                 };
             };
         };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Message"];
+                };
+            };
+            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. Compatibility errors are documented per operation. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteElement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Success */
             200: {

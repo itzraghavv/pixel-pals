@@ -1,13 +1,14 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useId, type FormEvent, type ReactNode } from "react";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { AvatarImage } from "@/components/avatar";
 import { Header } from "@/components/header";
 import { elementLabel } from "@/components/layout-editor";
 import {
   Button,
   ButtonLink,
+  Dialog,
   ErrorNote,
   Field,
   Loading,
@@ -53,6 +54,15 @@ export default function Catalogue() {
             >
               <AvatarImage url={avatar.imageUrl} size={48} />
               <span className="max-w-full truncate">{avatar.name}</span>
+              <DeleteItem
+                kind="avatar"
+                label={avatar.name}
+                picture={<AvatarImage url={avatar.imageUrl} size={64} />}
+                queryKey="avatars"
+                remove={() => api.deleteAvatar(avatar.id)}
+              >
+                People already using it keep it, but nobody can choose it again.
+              </DeleteItem>
             </li>
           ))}
         </Section>
@@ -269,7 +279,90 @@ function ElementItem({ element }: { element: Element }) {
           }}
         />
       </label>
+      <DeleteItem
+        kind="element"
+        label={label}
+        picture={
+          // eslint-disable-next-line @next/next/no-img-element -- pixel art must not be resampled
+          <img
+            crossOrigin="anonymous"
+            src={element.imageUrl}
+            alt=""
+            className="max-h-32 max-w-full justify-self-start"
+          />
+        }
+        queryKey="elements"
+        remove={() => api.deleteElement(element.id)}
+      >
+        Maps and spaces already using it keep it, but it cannot be placed again.
+        Its image can no longer be replaced either, so fix a bad one first.
+      </DeleteItem>
       <ErrorNote error={replace.error} />
     </li>
+  );
+}
+
+type DeleteItemProps = {
+  kind: "avatar" | "element";
+  label: string;
+  picture: ReactNode;
+  queryKey: string;
+  remove: () => Promise<unknown>;
+  children: ReactNode;
+};
+
+function DeleteItem({
+  kind,
+  label,
+  picture,
+  queryKey,
+  remove,
+  children,
+}: DeleteItemProps) {
+  const queries = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const mutation = useMutation({
+    mutationFn: remove,
+    onSuccess: () => {
+      setOpen(false);
+      return queries.invalidateQueries({ queryKey: [queryKey] });
+    },
+  });
+  const close = () => {
+    setOpen(false);
+    mutation.reset();
+  };
+  return (
+    <>
+      <button
+        type="button"
+        className="cursor-pointer text-sm text-danger underline underline-offset-4"
+        onClick={() => setOpen(true)}
+      >
+        Delete<span className="sr-only"> {label}</span>
+      </button>
+      <Dialog
+        title={`Delete ${label}?`}
+        open={open}
+        onClose={close}
+        busy={mutation.isPending}
+      >
+        {picture}
+        <p>{children} This cannot be undone.</p>
+        <ErrorNote error={mutation.error} />
+        <div className="flex gap-3">
+          <Button
+            tone="danger"
+            disabled={mutation.isPending}
+            onClick={() => mutation.mutate()}
+          >
+            Delete {kind}
+          </Button>
+          <Button disabled={mutation.isPending} onClick={close}>
+            Keep {kind}
+          </Button>
+        </div>
+      </Dialog>
+    </>
   );
 }

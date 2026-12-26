@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/itzraghavv/pixel-pals/backend/internal/store/db"
 )
@@ -26,6 +27,8 @@ func (s *Service) SaveLayout(ctx context.Context, id, uid string, in LayoutInput
 		}
 		placements := db.CreatePlacementsParams{SpaceID: id}
 		elements := map[string]db.Element{}
+		// Saving replaces the whole layout, so a deleted element may stay, but not gain copies.
+		deletedLeft := map[string]int64{}
 		for _, p := range in.Elements {
 			el, known := elements[p.ElementID]
 			if !known {
@@ -36,7 +39,19 @@ func (s *Service) SaveLayout(ctx context.Context, id, uid string, in LayoutInput
 				if e != nil {
 					return e
 				}
+				if el.DeletedAt.Valid {
+					deletedLeft[el.ID], e = q.CountSpaceElement(ctx, db.CountSpaceElementParams{SpaceID: id, ElementID: el.ID})
+					if e != nil {
+						return e
+					}
+				}
 				elements[p.ElementID] = el
+			}
+			if el.DeletedAt.Valid {
+				if deletedLeft[el.ID] == 0 {
+					return deletedElement(el, p)
+				}
+				deletedLeft[el.ID]--
 			}
 			if !Fits(*p.X, *p.Y, space.Width, space.Height, el.Width, el.Height) {
 				return Fail(400, "OUT_OF_BOUNDS", "Element footprint is outside space")
@@ -72,4 +87,9 @@ func (s *Service) SaveLayout(ctx context.Context, id, uid string, in LayoutInput
 		}
 		return q.EnqueueSpaceEvent(ctx, id)
 	})
+}
+
+// deletedElement says where the element is, because it is no longer in the catalogue to look for.
+func deletedElement(el db.Element, p PlacementInput) error {
+	return Fail(400, "ELEMENT_DELETED", fmt.Sprintf("The %d by %d element in column %d, row %d was deleted from the catalogue and cannot be added. Remove it, then save again.", el.Width, el.Height, *p.X+1, *p.Y+1))
 }

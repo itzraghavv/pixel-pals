@@ -16,7 +16,9 @@ function AvatarPicker() {
   const { data: me } = useMe();
   const avatars = useQuery({ queryKey: ["avatars"], queryFn: api.avatars });
   const [choice, setChoice] = useState<string | null>(null);
-  const selected = choice ?? me?.avatar?.id ?? null;
+  // A deleted avatar stays on the people who use it, but cannot be chosen again.
+  const wanted = choice ?? me?.avatar?.id;
+  const selected = avatars.data?.find(({ id }) => id === wanted)?.id;
   const save = useMutation({
     mutationFn: (id: string) => api.setAvatar(id),
     onSuccess: async () => {
