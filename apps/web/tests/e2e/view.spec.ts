@@ -51,6 +51,45 @@ test("dragging moves the view and never the person", async ({ browser }) => {
   expect(await walkTo(page, username, at.x, at.y)).toEqual([x, y]);
 });
 
+test("a browser move without a button is not a drag", async ({ browser }) => {
+  const { page, username } = await newPerson(browser, "ivo");
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await createSpace(page, "Steady", "Blank");
+  const stage = (await page.locator("main").boundingBox())!;
+  // The middle of tile 10, 7, as the whole map fits and is centered.
+  const at = {
+    x: stage.x + stage.width / 2 + 10,
+    y: stage.y + stage.height / 2,
+  };
+  const strayMove = () =>
+    page
+      .locator("main canvas")
+      .first()
+      .evaluate((canvas, { x, y }) => {
+        const move = { clientX: x - 120, clientY: y - 200, buttons: 0 };
+        canvas.dispatchEvent(
+          new MouseEvent("mousemove", { ...move, bubbles: true }),
+        );
+      }, at);
+  await page.waitForTimeout(500);
+
+  // During a click, which still walks there.
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  await strayMove();
+  await page.mouse.up();
+  await expect.poll(() => tileOf(page, username)).toEqual([10, 7]);
+
+  // During a drag of two tiles right, which still moves the view by two tiles.
+  await page.mouse.down();
+  await page.mouse.move(at.x + 48, at.y, { steps: 3 });
+  await strayMove();
+  await page.mouse.move(at.x + 96, at.y, { steps: 3 });
+  await page.mouse.up();
+  await page.mouse.click(at.x, at.y);
+  await expect.poll(() => tileOf(page, username)).toEqual([8, 7]);
+});
+
 test("the map stays centered when the window changes size", async ({
   browser,
 }) => {
