@@ -206,6 +206,14 @@ test("tracks other people, layout changes and unread chat", () => {
   expect(state().players.other).toBeUndefined();
 });
 
+test("the AI host's greeting is kept once across reconnects", () => {
+  socket().receive("chat", chat("1-welcome", "ai-host"));
+  socket().receive("chat", chat("2", "ai-host"));
+  socket().receive("chat", chat("3-welcome", "ai-host"));
+  expect(state().messages.map((m) => m.id)).toEqual(["1-welcome", "2"]);
+  expect(state().unread).toBe(2);
+});
+
 test("history and live messages merge by id in order", () => {
   expect(
     mergeMessages([chat("2"), chat("3")], [chat("1"), chat("2")]).map(

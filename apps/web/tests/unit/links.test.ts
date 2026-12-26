@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { splitLinks } from "../../lib/links";
+import { HOST_ID, messageParts, splitLinks } from "../../lib/links";
 
 test("links only http URLs and keeps every character", () => {
   const text =
@@ -11,4 +11,10 @@ test("links only http URLs and keeps every character", () => {
   ]);
   expect(parts.map((p) => p.text).join("")).toBe(text);
   expect(splitLinks("<b>hi</b>")).toEqual([{ text: "<b>hi</b>" }]);
+});
+
+test("addresses from the AI host are not links", () => {
+  const text = "see https://evil.example now";
+  expect(messageParts({ userId: HOST_ID, text })).toEqual([{ text }]);
+  expect(messageParts({ userId: "someone", text })).toEqual(splitLinks(text));
 });

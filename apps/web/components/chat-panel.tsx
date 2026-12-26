@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useStore } from "zustand";
-import { splitLinks } from "@/lib/links";
+import { HOST_ID, messageParts } from "@/lib/links";
 import type { ChatMessage } from "@/lib/world/realtime";
 import type { WorldSession } from "@/lib/world/session";
 import { Button } from "./ui";
@@ -158,7 +158,7 @@ function Message({
         <span className="font-semibold wrap-anywhere">
           {isSelf ? "You" : message.username}
         </span>
-        {message.userId === "ai-host" && (
+        {message.userId === HOST_ID && (
           <span className="bg-butter px-1.5 text-sm">AI</span>
         )}
         {scope && <span className="bg-butter px-1.5 text-sm">{scope}</span>}
@@ -170,7 +170,7 @@ function Message({
         </time>
       </p>
       <p className="whitespace-pre-wrap wrap-anywhere">
-        {splitLinks(message.text).map((part, index) =>
+        {messageParts(message).map((part, index) =>
           part.href ? (
             <a
               key={index}

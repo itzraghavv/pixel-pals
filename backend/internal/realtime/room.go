@@ -219,7 +219,7 @@ func (r *room) join(c *client) error {
 		r.send(c, message{"focus", r.focusState()})
 	}
 	if r.host {
-		r.hostTell(c, "Hi "+c.Username+"! "+hostWelcome)
+		r.hostGreet(c)
 	}
 	return nil
 }
