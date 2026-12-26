@@ -27,7 +27,7 @@
 - The realtime room appends events to one Redis stream per space (`replay:{spaceId}`) through the background queue, so Redis latency never delays movement. A lost write is counted in `realtime_background_writes_lost_total`.
 - Event types: `snapshot`, `join`, `move`, `leave`, `chat`. An occupied room writes a snapshot every minute, so a replay recovers after trimming and a silence longer than 150 s means the room was empty.
 - The setting is `spaces.replay_enabled`. Changing it goes through the existing outbox, which is how a running room learns of it.
-- The client folds events into a frame for any time `t`, and the timeline skips quiet stretches.
+- The client folds events into a frame for any time `t`, and the timeline skips quiet stretches, including those in which nobody present did anything.
 
 `GET /api/v1/space/{id}/replay?after=&limit=` pages events oldest first. `PUT /api/v1/space/{id}/replay` with `{enabled}` is owner only. The socket sends `recording {enabled}` on join and on change.
 

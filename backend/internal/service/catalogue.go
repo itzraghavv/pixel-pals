@@ -75,7 +75,7 @@ func (s *Service) CreateMap(ctx context.Context, in MapInput) (string, error) {
 		}
 		for _, p := range in.DefaultElements {
 			el, e := q.GetElement(ctx, p.ElementID)
-			if Missing(e) || e == nil && el.DeletedAt.Valid {
+			if Missing(e) {
 				return Fail(400, "INVALID_ELEMENT", "Unknown element")
 			}
 			if e != nil {
@@ -83,6 +83,9 @@ func (s *Service) CreateMap(ctx context.Context, in MapInput) (string, error) {
 			}
 			if p.X == nil || p.Y == nil || !Fits(*p.X, *p.Y, w, h, el.Width, el.Height) {
 				return Fail(400, "OUT_OF_BOUNDS", "Element footprint is outside map")
+			}
+			if el.DeletedAt.Valid {
+				return deletedElement(el, p)
 			}
 			if e = q.CreateMapElement(ctx, db.CreateMapElementParams{ID: ID(), MapID: id, ElementID: p.ElementID, X: *p.X, Y: *p.Y}); e != nil {
 				return e

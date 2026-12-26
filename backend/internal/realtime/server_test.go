@@ -47,7 +47,7 @@ func (fixtureRepo) BulkMetadata(context.Context, []string) ([]db.BulkMetadataRow
 	return nil, nil
 }
 
-func (fixtureRepo) CreateChatMessage(context.Context, db.CreateChatMessageParams) error { return nil }
+func (fixtureRepo) CreateChatMessages(context.Context, db.CreateChatMessagesParams) error { return nil }
 
 func (fixtureRepo) AddFocusSeconds(context.Context, db.AddFocusSecondsParams) error { return nil }
 
@@ -65,8 +65,13 @@ func startFixture(t *testing.T) (*Server, string, auth.Tokens) {
 
 func startWithRepo(t *testing.T, repo Repository) (*Server, string, auth.Tokens) {
 	t.Helper()
+	return startWithOptions(t, repo, Options{Origins: []string{"http://localhost:3000"}, Compat: true, AllowOverlap: true})
+}
+
+func startWithOptions(t *testing.T, repo Repository, options Options) (*Server, string, auth.Tokens) {
+	t.Helper()
 	tokens := auth.Tokens{Secret: []byte("test-realtime-secret-with-32-bytes")}
-	s := NewServer(repo, tokens, Options{Origins: []string{"http://localhost:3000"}, Compat: true, AllowOverlap: true}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	s := NewServer(repo, tokens, options, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	httpServer := httptest.NewServer(s)
 	t.Cleanup(httpServer.Close)
 	t.Cleanup(s.Shutdown)
