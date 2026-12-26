@@ -97,8 +97,10 @@ type room struct {
 	saveChat        func(chatMessage)
 	saveXP          func(userID string, points int)
 	saveCare        func(userID, action string)
-	focus           roomFocus
-	now             func() time.Time
+	// claimChat runs earned, back in the room, if this person has not earned from chat lately.
+	claimChat func(userID string, earned func())
+	focus     roomFocus
+	now       func() time.Time
 }
 
 func newRoom(compat bool) *room {
@@ -120,6 +122,7 @@ func (r *room) run(ctx context.Context, idle time.Duration) {
 		case <-ctx.Done():
 			r.recordAllFocus()
 			for _, player := range r.players {
+				r.settlePal(player.client)
 				player.client.stop(closeReason{1012, "Service restart"})
 			}
 			return
@@ -169,6 +172,7 @@ func (r *room) join(c *client) error {
 		return errNoSpawn
 	}
 
+	r.startPal(c, r.players[c.UserID].client)
 	self := r.presence(participant{client: c, position: position, direction: "down"})
 	users := make([]presence, 0, len(r.players))
 	for id, player := range r.players {
@@ -188,9 +192,6 @@ func (r *room) join(c *client) error {
 
 	if old, exists := r.players[c.UserID]; exists {
 		old.client.stop(closeReason{closeReplaced, "Session replaced"})
-	}
-	if c.pal != nil {
-		c.pal.countedUntil = r.now()
 	}
 	r.players[c.UserID] = participant{client: c, position: position, direction: "down"}
 	r.proximityDirty = true
@@ -326,4 +327,5 @@ func (r *room) broadcast(except string, msg message) {
 func (r *room) departed(userID string) {
 	r.recordFocus(userID)
 	delete(r.focus.since, userID)
+	r.settlePal(r.players[userID].client)
 }

@@ -50,12 +50,13 @@ type Options struct {
 	ProximityRadius int
 	// Focus stores shared timers and leaderboards. Focus rooms are off without it.
 	Focus FocusStore
-	// Care limits the experience from petting and feeding. Care earns none without it.
+	// Care limits the experience from petting, feeding and chat. Care earns none without it.
 	Care CareStore
 }
 
 type CareStore interface {
 	Claim(ctx context.Context, carer, owner, action string) (bool, error)
+	ClaimChat(ctx context.Context, userID string) (bool, error)
 }
 
 type FocusStore interface {
@@ -531,25 +532,34 @@ func (s *Server) bindPals(r *room) {
 			return s.repo.FeedPal(ctx, userID)
 		})
 	}
+	if s.options.Care == nil {
+		return
+	}
+	r.claimChat = func(userID string, earned func()) {
+		s.later(func(ctx context.Context) error {
+			first, err := s.options.Care.ClaimChat(ctx, userID)
+			if first {
+				r.call(s.ctx, earned)
+			}
+			return err
+		})
+	}
 }
 
-// care runs on the connection goroutine, so asking Redis never stalls the room.
+// care asks Redis away from the connection, so its own movement never waits for the answer.
 func (s *Server) care(r *room, c *client, request palRequest) {
 	happened := false
 	r.call(s.ctx, func() { happened = r.care(c, request) })
 	if !happened || s.options.Care == nil {
 		return
 	}
-	ctx, cancel := context.WithTimeout(s.ctx, taskTimeout)
-	defer cancel()
-	first, err := s.options.Care.Claim(ctx, c.UserID, request.UserID, request.Action)
-	if err != nil {
-		s.log.Warn("could not check pal care cooldown", "error", err)
-		return
-	}
-	if first {
-		r.call(s.ctx, func() { r.rewardCare(request.UserID) })
-	}
+	s.later(func(ctx context.Context) error {
+		first, err := s.options.Care.Claim(ctx, c.UserID, request.UserID, request.Action)
+		if first {
+			r.call(s.ctx, func() { r.rewardCare(request.UserID) })
+		}
+		return err
+	})
 }
 
 func (s *Server) reloadFocus(r *room, spaceID string) {

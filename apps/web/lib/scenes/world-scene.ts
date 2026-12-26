@@ -25,6 +25,7 @@ type Actor = {
   pal: Phaser.GameObjects.Image | null;
   /** Where the pal is heading: the tile its owner just left. */
   palAt: { x: number; y: number };
+  tile: string;
 };
 
 const PAL_SIZE = TILE * 0.75;
@@ -142,6 +143,9 @@ export class WorldScene extends TileScene {
     const y = (player.y + 1) * TILE;
     this.tweens.killTweensOf(actor.body);
     const from = { x: actor.body.x, y: actor.body.y };
+    const tile = `${player.x},${player.y}`;
+    const moved = tile !== actor.tile;
+    actor.tile = tile;
     const distance = Math.max(
       Math.abs(actor.body.x - x),
       Math.abs(actor.body.y - y),
@@ -157,7 +161,8 @@ export class WorldScene extends TileScene {
     // Outlast the tween slightly so held keys walk without a standing frame.
     actor.walkingUntil = this.time.now + duration + 60;
     this.tweens.add({ targets: actor.body, x, y, duration });
-    this.movePal(actor, from, duration);
+    // Turning towards a wall mid-step must not pull the pal under its owner.
+    if (moved) this.movePal(actor, from, duration);
   }
 
   private addActor(player: Player): Actor {
@@ -186,6 +191,7 @@ export class WorldScene extends TileScene {
       walkingUntil: 0,
       pal: null,
       palAt: { x: 0, y: 0 },
+      tile: `${player.x},${player.y}`,
     };
     body.setPosition((player.x + 0.5) * TILE, (player.y + 1) * TILE);
     this.actors.set(player.userId, actor);
