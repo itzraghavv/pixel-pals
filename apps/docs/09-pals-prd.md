@@ -16,7 +16,8 @@
 
 - Each user may adopt one pal: **Ember** (fire fox), **Pebble** (rock turtle) or **Sprout** (seedling), with a name of 1–20 visible characters. Changing species or name keeps experience.
 - The pal trails its owner on the map. Others see its name, level and mood in the people list.
-- Anyone within two tiles can **pet** or **feed** it.
+- Anyone within two tiles can **pet** or **feed** it, including its owner.
+- Adopting or changing a pal shows in a space when its owner next joins it. The page says so.
 - Moods: `happy` if cared for in the last 4 hours, `content` within 24 hours, otherwise `sleepy`.
 
 ### Experience
