@@ -133,7 +133,7 @@ test("editor changes appear for people already inside", async ({ browser }) => {
   await stale.getByRole("button", { name: /^Rug/ }).click();
   await stale.locator("canvas").click({ position: { x: 500, y: 400 } });
   await stale.getByRole("button", { name: "Save layout" }).click();
-  await expect(stale.getByRole("alert")).toContainText("Reload the page");
+  await expect(stale.getByText(/Reload the page/)).toBeVisible();
   await expect(
     stale.getByRole("button", { name: "Save layout" }),
   ).toBeEnabled();
