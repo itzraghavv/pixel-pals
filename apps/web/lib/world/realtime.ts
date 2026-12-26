@@ -1,3 +1,4 @@
+import type { DeskClientMessage, DeskServerMessage } from "./desk";
 import type { FocusAction, FocusState } from "./focus";
 import type { Direction, Point } from "./grid";
 
@@ -29,6 +30,7 @@ export type ChatMessage = {
 };
 
 export type ServerMessage =
+  | DeskServerMessage
   | { type: "space-joined"; payload: { self: Presence; users: Presence[] } }
   | { type: "user-joined"; payload: Presence }
   | { type: "movement"; payload: Point & { userId: string; dir: Direction } }
@@ -48,6 +50,7 @@ export type ServerMessage =
   | { type: "pong"; payload: { t: number } };
 
 export type ClientMessage =
+  | DeskClientMessage
   | { type: "move"; payload: Point }
   | { type: "chat"; payload: { text: string; channel: Channel; to?: string } }
   | { type: "focus"; payload: FocusAction }

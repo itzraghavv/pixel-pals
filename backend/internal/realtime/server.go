@@ -52,6 +52,8 @@ type Options struct {
 	Care CareStore
 	// Replay keeps recorded events. Spaces are not recorded without it.
 	Replay ReplayStore
+	// Desks keeps pair-coding desks. There are none without it.
+	Desks DeskStore
 }
 
 type ReplayStore interface {
@@ -218,6 +220,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	conn.SetPongHandler(func(string) error { return conn.SetReadDeadline(time.Now().Add(pongTimeout)) })
 	_ = conn.SetReadDeadline(time.Now().Add(pongTimeout))
 	moves, chats, actions := newBucket(20, 20), newBucket(5, 10), newBucket(5, 10)
+	edits, cursors := newBucket(30, 60), newBucket(20, 40)
+	if s.options.Desks != nil {
+		conn.SetReadLimit(deskReadLimit)
+	}
 	for {
 		msg, ok, err := s.readMessage(conn)
 		if err != nil {
@@ -250,6 +256,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 			if s.options.Focus != nil && json.Unmarshal(msg.Payload, &request) == nil && request.normalize() && actions.allow(time.Now()) {
 				r.call(s.ctx, func() { r.focusCommand(c, request) })
 			}
+		case "desk", "desk-update", "desk-snapshot", "desk-cursor":
+			s.deskMessage(r, c, msg, &edits, &cursors)
 		case "pal":
 			var request palRequest
 			if json.Unmarshal(msg.Payload, &request) == nil && request.valid() && actions.allow(time.Now()) {
@@ -324,6 +332,7 @@ func (s *Server) join(ctx context.Context, c *client, spaceID, token string) (*r
 					return
 				}
 				s.loadFocus(ctx, r, spaceID)
+				s.loadDesks(ctx, r, spaceID)
 				r.replay.on = space.ReplayEnabled
 			}
 			if ctx.Err() == nil {
@@ -401,6 +410,7 @@ func (s *Server) getRoom(spaceID string) *room {
 	s.bindFocus(r, spaceID)
 	s.bindPals(r)
 	s.bindReplay(r, spaceID)
+	s.bindDesks(r, spaceID)
 	s.rooms[spaceID] = r
 	s.roomWorkers.Add(1)
 	s.metrics.rooms.Inc()

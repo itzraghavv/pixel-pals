@@ -100,13 +100,14 @@ type room struct {
 	saveCare        func(userID, action string)
 	focus           roomFocus
 	replay          roomReplay
+	desks           roomDesks
 	now             func() time.Time
 }
 
 func newRoom(compat bool) *room {
 	return &room{
 		commands: make(chan roomCommand), done: make(chan struct{}),
-		players: make(map[string]participant), compat: compat, allowOverlap: true,
+		players: make(map[string]participant), desks: roomDesks{seats: make(map[string]string)}, compat: compat, allowOverlap: true,
 		focus: roomFocus{since: make(map[string]time.Time)}, now: time.Now,
 	}
 }
@@ -121,6 +122,7 @@ func (r *room) run(ctx context.Context, idle time.Duration) {
 		select {
 		case <-ctx.Done():
 			r.recordAllFocus()
+			r.saveDesks()
 			if len(r.players) > 0 {
 				r.record(activity.ReplayEvent{Type: "snapshot"})
 			}
@@ -134,6 +136,7 @@ func (r *room) run(ctx context.Context, idle time.Duration) {
 			r.tickFocus()
 			r.tickPals()
 			r.tickReplay()
+			r.saveDesks()
 		case command := <-r.commands:
 			wasEmpty := len(r.players) == 0
 			command.run()
@@ -141,6 +144,7 @@ func (r *room) run(ctx context.Context, idle time.Duration) {
 				r.proximityDirty = false
 				r.updateProximity()
 			}
+			r.syncDesks()
 			switch {
 			case wasEmpty && len(r.players) > 0:
 				timer.Stop()
@@ -201,6 +205,10 @@ func (r *room) join(c *client) error {
 	r.players[c.UserID] = participant{client: c, position: position, direction: "down"}
 	r.proximityDirty = true
 	r.broadcast(c.UserID, message{"user-joined", self})
+	delete(r.desks.seats, c.UserID) // A new connection needs its desk sent again.
+	if len(r.desks.list) > 0 {
+		r.send(c, r.deskList())
+	}
 	if r.replay.on {
 		r.send(c, recording(true))
 		if r.now().Sub(r.replay.snapshotAt) >= snapshotEvery {

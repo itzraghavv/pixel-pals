@@ -151,6 +151,27 @@ func (q *Queries) CreateChatMessage(ctx context.Context, arg CreateChatMessagePa
 	return err
 }
 
+const createDesk = `-- name: CreateDesk :exec
+INSERT INTO desks (id, space_id, x, y) VALUES ($1, $2, $3, $4)
+`
+
+type CreateDeskParams struct {
+	ID      string
+	SpaceID string
+	X       int32
+	Y       int32
+}
+
+func (q *Queries) CreateDesk(ctx context.Context, arg CreateDeskParams) error {
+	_, err := q.db.Exec(ctx, createDesk,
+		arg.ID,
+		arg.SpaceID,
+		arg.X,
+		arg.Y,
+	)
+	return err
+}
+
 const createElement = `-- name: CreateElement :exec
 INSERT INTO elements(id,width,height,static,image_url) VALUES($1,$2,$3,$4,$5)
 `
@@ -379,6 +400,15 @@ func (q *Queries) DeleteAvatar(ctx context.Context, id string) (int64, error) {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const deleteDesk = `-- name: DeleteDesk :exec
+DELETE FROM desks WHERE id = $1
+`
+
+func (q *Queries) DeleteDesk(ctx context.Context, id string) error {
+	_, err := q.db.Exec(ctx, deleteDesk, id)
+	return err
 }
 
 const deleteElement = `-- name: DeleteElement :execrows
@@ -763,6 +793,36 @@ func (q *Queries) ListChatMessages(ctx context.Context, arg ListChatMessagesPara
 	return items, nil
 }
 
+const listDesks = `-- name: ListDesks :many
+SELECT id, space_id, x, y, updates FROM desks WHERE space_id = $1 ORDER BY id
+`
+
+func (q *Queries) ListDesks(ctx context.Context, spaceID string) ([]Desk, error) {
+	rows, err := q.db.Query(ctx, listDesks, spaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Desk{}
+	for rows.Next() {
+		var i Desk
+		if err := rows.Scan(
+			&i.ID,
+			&i.SpaceID,
+			&i.X,
+			&i.Y,
+			&i.Updates,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listElements = `-- name: ListElements :many
 SELECT id, width, height, static, image_url, created_at, deleted_at FROM elements WHERE deleted_at IS NULL ORDER BY id
 `
@@ -979,6 +1039,20 @@ UPDATE refresh_tokens SET revoked_at=now() WHERE token_hash=$1
 
 func (q *Queries) RevokeRefresh(ctx context.Context, tokenHash string) error {
 	_, err := q.db.Exec(ctx, revokeRefresh, tokenHash)
+	return err
+}
+
+const saveDesk = `-- name: SaveDesk :exec
+UPDATE desks SET updates = $2 WHERE id = $1
+`
+
+type SaveDeskParams struct {
+	ID      string
+	Updates [][]byte
+}
+
+func (q *Queries) SaveDesk(ctx context.Context, arg SaveDeskParams) error {
+	_, err := q.db.Exec(ctx, saveDesk, arg.ID, arg.Updates)
 	return err
 }
 

@@ -1,6 +1,7 @@
 import { createStore } from "zustand/vanilla";
 import type { ChatHistoryMessage, Space } from "../api/client";
 import { Emitter } from "../emitter";
+import { Desk, type DeskServerMessage, type DeskView } from "./desk";
 import { focusTimer, type FocusAction, type FocusTimer } from "./focus";
 import {
   Grid,
@@ -40,6 +41,9 @@ export type RoomState = {
   notice: string | null;
   focus: FocusTimer | null;
   recording: boolean;
+  desks: DeskView[];
+  /** The desk you are standing at, with its shared document. */
+  desk: { id: string; users: string[]; doc: Desk } | null;
 };
 
 export type WorldEvents = {
@@ -77,6 +81,8 @@ export class WorldSession {
     notice: null,
     focus: null,
     recording: false,
+    desks: [],
+    desk: null,
   }));
   space: Space;
 
@@ -106,6 +112,7 @@ export class WorldSession {
 
   stop(): void {
     this.halt();
+    this.closeDesk();
     this.client.stop();
   }
 
@@ -152,6 +159,17 @@ export class WorldSession {
 
   focusOn(action: FocusAction): boolean {
     return this.client.send({ type: "focus", payload: action });
+  }
+
+  placeDesk(): boolean {
+    return this.client.send({ type: "desk", payload: { action: "place" } });
+  }
+
+  removeDesk(id: string): boolean {
+    return this.client.send({
+      type: "desk",
+      payload: { action: "remove", id },
+    });
   }
 
   care(userId: string, action: PalCare): boolean {
@@ -217,7 +235,10 @@ export class WorldSession {
           // A running timer is sent right after this.
           focus: null,
           recording: false,
+          // Desks, if the space has any, are sent right after this too.
+          desks: [],
         });
+        this.closeDesk();
         this.events.emit("reset", undefined);
         void this.loadHistory();
         break;
@@ -280,6 +301,14 @@ export class WorldSession {
       case "pal-reaction":
         this.events.emit("cared", message.payload);
         break;
+      case "desks":
+      case "desk-open":
+      case "desk-seats":
+      case "desk-update":
+      case "desk-cursor":
+      case "desk-compact":
+        this.receiveDesk(message);
+        break;
       case "space-updated":
         this.options.onLayoutChanged();
         break;
@@ -293,6 +322,47 @@ export class WorldSession {
         }
         break;
     }
+  }
+
+  private receiveDesk(message: DeskServerMessage): void {
+    if (message.type === "desks") {
+      this.store.setState({ desks: message.payload.desks });
+      return;
+    }
+    if (message.type === "desk-open") {
+      this.closeDesk();
+      const { id, updates } = message.payload;
+      const self = this.self();
+      if (!id || !self) return;
+      const user = { userId: self.userId, name: self.username };
+      const doc = new Desk(id, updates, user, (out) => this.client.send(out));
+      this.store.setState({ desk: { id, users: [self.userId], doc } });
+      return;
+    }
+    const { desk } = this.store.getState();
+    if (desk?.id !== message.payload.id) return;
+    switch (message.type) {
+      case "desk-seats": {
+        const { users } = message.payload;
+        desk.doc.seated(users);
+        this.store.setState({ desk: { ...desk, users } });
+        break;
+      }
+      case "desk-update":
+        desk.doc.applyUpdate(message.payload.update);
+        break;
+      case "desk-cursor":
+        desk.doc.applyCursor(message.payload.state);
+        break;
+      case "desk-compact":
+        desk.doc.compact(message.payload.seq);
+        break;
+    }
+  }
+
+  private closeDesk(): void {
+    this.store.getState().desk?.doc.close();
+    this.store.setState({ desk: null });
   }
 
   private async loadHistory(): Promise<void> {

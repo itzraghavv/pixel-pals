@@ -65,6 +65,7 @@ func run(log *slog.Logger) error {
 		Focus:  activity.Focus{Client: redisClient},
 		Care:   activity.Care{Client: redisClient},
 		Replay: activity.Replay{Client: redisClient},
+		Desks:  store.New(pool),
 	}, log)
 	updatesDone := make(chan struct{})
 	go func() {

@@ -24,6 +24,14 @@ type ChatMessage struct {
 	CreatedAt pgtype.Timestamptz
 }
 
+type Desk struct {
+	ID      string
+	SpaceID string
+	X       int32
+	Y       int32
+	Updates [][]byte
+}
+
 type Element struct {
 	ID        string
 	Width     int32
