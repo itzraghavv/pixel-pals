@@ -160,7 +160,7 @@ func (s *Service) AddPlacement(ctx context.Context, uid string, in AddPlacementI
 			return e
 		}
 		el, e := q.GetElement(ctx, in.ElementID)
-		if Missing(e) {
+		if Missing(e) || e == nil && el.DeletedAt.Valid {
 			return Fail(400, "ELEMENT_NOT_FOUND", "Unknown element")
 		}
 		if e != nil {

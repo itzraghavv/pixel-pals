@@ -84,6 +84,22 @@ func (q *Queries) ConsumeRefresh(ctx context.Context, tokenHash string) (string,
 	return user_id, err
 }
 
+const countSpaceElement = `-- name: CountSpaceElement :one
+SELECT count(*) FROM space_elements WHERE space_id=$1 AND element_id=$2
+`
+
+type CountSpaceElementParams struct {
+	SpaceID   string
+	ElementID string
+}
+
+func (q *Queries) CountSpaceElement(ctx context.Context, arg CountSpaceElementParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countSpaceElement, arg.SpaceID, arg.ElementID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createAvatar = `-- name: CreateAvatar :exec
 INSERT INTO avatars(id,name,image_url) VALUES($1,$2,$3)
 `
@@ -341,6 +357,30 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) error {
 	return err
 }
 
+const deleteAvatar = `-- name: DeleteAvatar :execrows
+UPDATE avatars SET deleted_at=now() WHERE id=$1 AND deleted_at IS NULL
+`
+
+func (q *Queries) DeleteAvatar(ctx context.Context, id string) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteAvatar, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteElement = `-- name: DeleteElement :execrows
+UPDATE elements SET deleted_at=now() WHERE id=$1 AND deleted_at IS NULL
+`
+
+func (q *Queries) DeleteElement(ctx context.Context, id string) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteElement, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteEvent = `-- name: DeleteEvent :exec
 DELETE FROM space_events WHERE id=$1
 `
@@ -378,7 +418,7 @@ func (q *Queries) EnqueueSpaceEvent(ctx context.Context, spaceID string) error {
 }
 
 const getAvatar = `-- name: GetAvatar :one
-SELECT id, name, image_url, created_at FROM avatars WHERE id=$1
+SELECT id, name, image_url, created_at, deleted_at FROM avatars WHERE id=$1
 `
 
 func (q *Queries) GetAvatar(ctx context.Context, id string) (Avatar, error) {
@@ -389,12 +429,13 @@ func (q *Queries) GetAvatar(ctx context.Context, id string) (Avatar, error) {
 		&i.Name,
 		&i.ImageUrl,
 		&i.CreatedAt,
+		&i.DeletedAt,
 	)
 	return i, err
 }
 
 const getElement = `-- name: GetElement :one
-SELECT id, width, height, static, image_url, created_at FROM elements WHERE id=$1
+SELECT id, width, height, static, image_url, created_at, deleted_at FROM elements WHERE id=$1
 `
 
 func (q *Queries) GetElement(ctx context.Context, id string) (Element, error) {
@@ -407,6 +448,7 @@ func (q *Queries) GetElement(ctx context.Context, id string) (Element, error) {
 		&i.Static,
 		&i.ImageUrl,
 		&i.CreatedAt,
+		&i.DeletedAt,
 	)
 	return i, err
 }
@@ -596,7 +638,7 @@ func (q *Queries) IsMember(ctx context.Context, arg IsMemberParams) (bool, error
 }
 
 const listAvatars = `-- name: ListAvatars :many
-SELECT id, name, image_url, created_at FROM avatars ORDER BY id
+SELECT id, name, image_url, created_at, deleted_at FROM avatars WHERE deleted_at IS NULL ORDER BY id
 `
 
 func (q *Queries) ListAvatars(ctx context.Context) ([]Avatar, error) {
@@ -613,6 +655,7 @@ func (q *Queries) ListAvatars(ctx context.Context) ([]Avatar, error) {
 			&i.Name,
 			&i.ImageUrl,
 			&i.CreatedAt,
+			&i.DeletedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -670,7 +713,7 @@ func (q *Queries) ListChatMessages(ctx context.Context, arg ListChatMessagesPara
 }
 
 const listElements = `-- name: ListElements :many
-SELECT id, width, height, static, image_url, created_at FROM elements ORDER BY id
+SELECT id, width, height, static, image_url, created_at, deleted_at FROM elements WHERE deleted_at IS NULL ORDER BY id
 `
 
 func (q *Queries) ListElements(ctx context.Context) ([]Element, error) {
@@ -689,6 +732,7 @@ func (q *Queries) ListElements(ctx context.Context) ([]Element, error) {
 			&i.Static,
 			&i.ImageUrl,
 			&i.CreatedAt,
+			&i.DeletedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -870,7 +914,7 @@ func (q *Queries) TrimChatMessages(ctx context.Context, spaceID string) error {
 }
 
 const updateElement = `-- name: UpdateElement :execrows
-UPDATE elements SET image_url=$2 WHERE id=$1
+UPDATE elements SET image_url=$2 WHERE id=$1 AND deleted_at IS NULL
 `
 
 type UpdateElementParams struct {

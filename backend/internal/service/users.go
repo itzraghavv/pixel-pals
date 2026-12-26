@@ -18,10 +18,11 @@ func (s *Service) Metadata(ctx context.Context, ids []string) ([]db.BulkMetadata
 	return s.Repo.BulkMetadata(ctx, ids)
 }
 func (s *Service) SetAvatar(ctx context.Context, uid, id string) error {
-	if _, e := s.Repo.GetAvatar(ctx, id); e != nil {
-		if Missing(e) {
-			return Fail(400, "AVATAR_NOT_FOUND", "Unknown avatar")
-		}
+	a, e := s.Repo.GetAvatar(ctx, id)
+	if Missing(e) || e == nil && a.DeletedAt.Valid {
+		return Fail(400, "AVATAR_NOT_FOUND", "Unknown avatar")
+	}
+	if e != nil {
 		return e
 	}
 	return s.Repo.SetAvatar(ctx, db.SetAvatarParams{ID: uid, AvatarID: pgtype.Text{String: id, Valid: true}})
