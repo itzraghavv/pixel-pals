@@ -16,16 +16,17 @@
 ## 3. Behaviour
 
 - The space owner puts a desk on the tile they stand on, and can remove it from the editor. A space holds up to 10 desks. Desks do not block movement.
-- Anyone standing on or next to a desk is **at the desk** and can open its editor. Walking away closes it. A desk inside a private area only serves people inside that area.
+- Anyone standing on or next to a desk is **at the desk** and can open its editor. Walking away closes it. A desk inside a private area only serves people inside that area. Between two desks, the closest one counts.
 - Everyone at a desk edits one document and sees each other's cursors.
+- While the connection is down the editor is read-only and says so. Anything the server had not received is sent when you come back to that desk.
 - The language (JavaScript, Python or Go) is shared and only changes highlighting.
 - The document stays with the desk after everyone leaves. Removing the desk deletes it.
 - A document holds up to 20,000 characters.
 
 ## 4. Design
 
-- No `y-websocket` sidecar: the existing realtime service relays Yjs updates over the space socket, so desks reuse its authentication, room routing and private areas. It never decodes them.
-- The room keeps each desk's update log in memory and writes it to PostgreSQL (`desks`) every 15 seconds, when the last person leaves and at shutdown, through the background queue. A crash can lose up to 15 seconds of typing.
+- No `y-websocket` sidecar: the existing realtime service relays Yjs updates over the space socket, so desks reuse its authentication, room routing and private areas. It never decodes them, so browsers skip any update that they cannot read.
+- The room keeps each desk's update log in memory and writes it to PostgreSQL (`desks`) every 15 seconds, when the last person leaves and at shutdown, through the background queue. A save that fails is tried again until it works. A crash can lose up to 15 seconds of typing.
 - Because the server cannot merge updates, it asks one editor for a snapshot when a log passes 100 entries or 64 KiB, and replaces the entries that snapshot covers. A log is capped at 256 KiB.
 - Desks are placed from inside the world, not the layout editor, so the layout API does not change.
 
@@ -56,7 +57,7 @@ Updates and cursor states are base64.
 
 ## 6. Acceptance criteria
 
-- Unit tests cover placing, reach, relaying only to the desk, compaction and the size cap.
+- Unit tests cover placing, reach, relaying only to the desk, compaction, the size cap, retried saves, a restart and removal.
 - An integration test covers saving, loading and deleting desks.
 - A browser test has two people type at one desk, walk away and come back to the same text.
 

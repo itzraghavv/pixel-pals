@@ -34,6 +34,40 @@ const playing = (page: Page, username: string) =>
     )
     .toBeGreaterThan(0);
 
+/** Remembers each connection the page opens, so that received sound can be measured. */
+async function watchSound(page: Page) {
+  await page.addInitScript(() => {
+    const all: RTCPeerConnection[] = [];
+    Object.assign(window, { connections: all });
+    const Native = window.RTCPeerConnection;
+    window.RTCPeerConnection = class extends Native {
+      constructor(config?: RTCConfiguration) {
+        super(config);
+        all.push(this);
+      }
+    };
+  });
+}
+
+/** Sound packets that arrive in the next two seconds. */
+const soundArriving = (page: Page) =>
+  page.evaluate(async () => {
+    const { connections } = window as unknown as {
+      connections: RTCPeerConnection[];
+    };
+    const received = async () => {
+      let packets = 0;
+      for (const connection of connections)
+        for (const report of (await connection.getStats()).values())
+          if (report.type === "inbound-rtp" && report.kind === "audio")
+            packets += report.packetsReceived;
+      return packets;
+    };
+    const before = await received();
+    await new Promise((done) => setTimeout(done, 2000));
+    return (await received()) - before;
+  });
+
 async function joinCall(page: Page) {
   await page.getByRole("button", { name: "Join call" }).click();
   await page.getByLabel("Use camera").check();
@@ -91,6 +125,7 @@ test("people hear and see each other only while nearby", async ({
   const ada = await newPerson(browser, "ada");
   const url = await createSpace(ada.page, "Call room", "Blank");
   const link = await inviteLink(ada.page, "Call room");
+  await watchSound(ada.page);
   await ada.page.goto(url);
   const bob = await newPerson(browser, "bob", new URL(link).pathname);
   await bob.page.getByRole("button", { name: "Join space" }).click();
@@ -110,6 +145,10 @@ test("people hear and see each other only while nearby", async ({
   await joinCall(bob.page);
   await playing(ada.page, bob.username);
   await playing(bob.page, ada.username);
+  expect(await soundArriving(ada.page)).toBeGreaterThan(0);
+  await expect(
+    ada.page.getByRole("button", { name: "Turn sound on" }),
+  ).toHaveCount(0);
 
   await ada.page.screenshot({ path: "/tmp/call.png" });
   await ada.page.setViewportSize({ width: 390, height: 844 });
@@ -123,6 +162,7 @@ test("people hear and see each other only while nearby", async ({
   await walk(bob.page, "ArrowRight", 8);
   await expect(tile(ada.page, bob.username)).toHaveCount(0);
   await expect(tile(bob.page, ada.username)).toHaveCount(0);
+  await expect.poll(() => soundArriving(ada.page)).toBeLessThanOrEqual(0);
 
   await walk(bob.page, "ArrowLeft", 8);
   await playing(ada.page, bob.username);
@@ -149,6 +189,13 @@ test("people hear and see each other only while nearby", async ({
   expect(await eavesdrop(eve.page, signal, token)).toEqual({
     published: 4,
     received: 4,
+  });
+  // Walking away takes the permission back.
+  await walk(eve.page, "ArrowRight", 24);
+  await expect(tile(ada.page, eve.username)).toHaveCount(0);
+  expect(await eavesdrop(eve.page, signal, token)).toEqual({
+    published: 4,
+    received: 0,
   });
 
   await ada.page.getByRole("button", { name: "Leave call" }).click();

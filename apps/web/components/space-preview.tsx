@@ -15,6 +15,7 @@ function loadImage(url: string) {
     const image = new Image();
     image.onload = () => resolve(image);
     image.onerror = () => resolve(null);
+    image.crossOrigin = "anonymous"; // As in the world, or the cached copy is unusable there.
     image.src = url;
   });
   images.set(url, loading);

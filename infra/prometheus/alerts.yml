@@ -16,3 +16,6 @@ groups:
       - alert: ChatHistoryLost
         expr: increase(realtime_chat_history_lost_total[5m]) > 0
         annotations: { summary: Chat messages were delivered but not saved }
+      - alert: BackgroundWritesLost
+        expr: increase(realtime_background_writes_lost_total[5m]) > 0
+        annotations: { summary: Focus time or another record from a space was not saved }

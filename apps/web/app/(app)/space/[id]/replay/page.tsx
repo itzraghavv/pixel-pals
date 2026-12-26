@@ -46,13 +46,14 @@ export default function ReplayPage() {
       {space.data && replay.data?.enabled && (
         <>
           {replay.data.events.length === 0 ? (
-            <p>Nothing has been recorded in the last 24 hours.</p>
+            <p>Nothing is recorded from the last 24 hours.</p>
           ) : (
             <ReplayPlayer space={space.data} events={replay.data.events} />
           )}
           <p className="text-sm text-slate">
-            The last 24 hours, with quiet stretches skipped. Private areas are
-            never recorded.
+            Up to the last 24 hours, and less in a busy space, where the oldest
+            moments make room for new ones. Quiet stretches are skipped. Private
+            areas are never recorded.
           </p>
         </>
       )}

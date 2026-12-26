@@ -73,9 +73,11 @@ type station struct {
 	// Winners is empty after a draw.
 	Winners []string `json:"winners"`
 
-	// Tic-tac-toe. Each cell holds a user ID; Players[0] plays X.
-	Board *[9]string `json:"board,omitempty"`
-	Turn  string     `json:"turn,omitempty"`
+	// Tic-tac-toe. Each cell holds a user ID. PlayerX outlasts their seat, so
+	// the marks on a finished board do not change when they leave.
+	Board   *[9]string `json:"board,omitempty"`
+	Turn    string     `json:"turn,omitempty"`
+	PlayerX string     `json:"playerX,omitempty"`
 
 	// Quiz. Correct is only sent once nobody can answer any more.
 	Question *quizView      `json:"question,omitempty"`
@@ -104,13 +106,13 @@ type tagGame struct {
 	Players  []string   `json:"players"`
 	It       string     `json:"it,omitempty"`
 	Deadline *time.Time `json:"deadline,omitempty"`
-	// Seconds each player has been it. The fewest wins.
-	Seconds map[string]float64 `json:"seconds"`
-	Winners []string           `json:"winners"`
+	// Seconds each player has been it, up to CountedAt. The fewest wins.
+	Seconds   map[string]float64 `json:"seconds"`
+	CountedAt time.Time          `json:"countedAt"`
+	Winners   []string           `json:"winners"`
 
-	immune  map[string]time.Time
-	steps   map[string]*bucket
-	counted time.Time
+	immune map[string]time.Time
+	steps  map[string]*bucket
 }
 
 type roomGames struct {
@@ -166,11 +168,11 @@ func (r *room) gameCommand(c *client, in gameRequest) {
 		return
 	}
 	if in.Game == gameTag {
-		r.tagCommand(c.UserID, player.position, in.Action)
+		r.tagCommand(c, player.position, in.Action)
 		return
 	}
 	if in.Action == "place" {
-		r.placeStation(c.UserID, player.position, in.Game)
+		r.placeStation(c, player.position, in.Game)
 		return
 	}
 	s := r.findStation(in.ID)
@@ -192,7 +194,14 @@ func (r *room) gameCommand(c *client, in gameRequest) {
 		if s.Kind == gameQuiz {
 			seats = maxQuizzers
 		}
-		if seated || len(s.Players) >= seats || !r.within(c.UserID, s.point, gameReach) {
+		switch {
+		case seated:
+			return
+		case len(s.Players) >= seats:
+			r.refuse(c, "That table is full.")
+			return
+		case !r.within(c.UserID, s.point, gameReach):
+			r.refuse(c, "Walk closer to the table first.")
 			return
 		}
 		if s.Kind == gameTicTacToe && s.Status == stationDone {
@@ -244,15 +253,33 @@ func (r *room) gameCommand(c *client, in gameRequest) {
 	r.games.dirty = true
 }
 
-func (r *room) placeStation(userID string, at point, kind string) {
-	if len(r.games.stations) >= maxStations || r.grid.areas[at] != "" {
+// refuse tells one player why nothing happened.
+func (r *room) refuse(c *client, reason string) {
+	if !r.send(c, message{"error", map[string]string{"code": "game-refused", "message": reason}}) {
+		r.leave(c)
+	}
+}
+
+func (r *room) placeStation(c *client, at point, kind string) {
+	userID := c.UserID
+	if r.grid.areas[at] != "" {
+		r.refuse(c, "Tables cannot go in a private area.")
 		return
 	}
 	for _, s := range r.games.stations {
 		dx, dy := s.X-at.X, s.Y-at.Y
-		if s.Owner == userID || max(dx, -dx, dy, -dy) <= 1 {
+		if s.Owner == userID {
+			r.refuse(c, "You already have a table here. Remove it first.")
 			return
 		}
+		if max(dx, -dx, dy, -dy) <= 1 {
+			r.refuse(c, "That is too close to another table.")
+			return
+		}
+	}
+	if len(r.games.stations) >= maxStations {
+		r.refuse(c, "This space already has four tables.")
+		return
 	}
 	r.games.nextID++
 	s := &station{ID: "g" + strconv.Itoa(r.games.nextID), Kind: kind, Owner: userID, point: at}
@@ -264,14 +291,14 @@ func (r *room) placeStation(userID string, at point, kind string) {
 
 // reset returns a station to waiting, keeping who is seated.
 func (s *station) reset() {
-	s.Status, s.Winners, s.Deadline, s.Turn = stationWaiting, []string{}, nil, ""
+	s.Status, s.Winners, s.Deadline, s.Turn, s.PlayerX = stationWaiting, []string{}, nil, "", ""
 	s.Board, s.Question, s.Answered, s.Correct, s.Scores = nil, nil, nil, nil, nil
 	s.deck, s.answers, s.asked = nil, nil, 0
 }
 
 func (r *room) startBoard(s *station) {
 	s.reset()
-	s.Status, s.Board, s.Turn = stationPlaying, &[9]string{}, s.Players[0]
+	s.Status, s.Board, s.Turn, s.PlayerX = stationPlaying, &[9]string{}, s.Players[0], s.Players[0]
 	s.Deadline = r.deadline(turnLimit)
 }
 
@@ -307,16 +334,16 @@ func (s *station) finish(winners ...string) {
 }
 
 // unseat removes a player. Leaving a board mid-game hands the win to the other.
+// A finished game keeps its result.
 func (r *room) unseat(s *station, userID string) {
 	if s.Kind == gameTicTacToe && s.Status == stationPlaying {
 		s.finish(s.other(userID))
 	}
 	s.Players = slices.DeleteFunc(s.Players, func(id string) bool { return id == userID })
-	if s.Kind == gameQuiz {
+	if s.Kind == gameQuiz && s.Status != stationDone {
 		delete(s.Scores, userID)
 		delete(s.answers, userID)
 		s.Answered = slices.DeleteFunc(s.Answered, func(id string) bool { return id == userID })
-		s.Winners = slices.DeleteFunc(s.Winners, func(id string) bool { return id == userID })
 		switch {
 		case len(s.Players) == 0:
 			s.reset()
@@ -371,12 +398,19 @@ func (r *room) endQuiz(s *station) {
 	s.finish(winners...)
 }
 
-func (r *room) tagCommand(userID string, at point, action string) {
-	t := r.games.tag
+func (r *room) tagCommand(c *client, at point, action string) {
+	t, userID := r.games.tag, c.UserID
 	switch action {
 	case "sit":
 		// Private areas stay out of games, and a round cannot be joined halfway.
-		if r.grid.areas[at] != "" || t != nil && (t.Status == stationPlaying || slices.Contains(t.Players, userID)) {
+		switch {
+		case r.grid.areas[at] != "":
+			r.refuse(c, "Leave the private area to play tag.")
+			return
+		case t != nil && t.Status == stationPlaying:
+			r.refuse(c, "Wait for this round of tag to end.")
+			return
+		case t != nil && t.Status == stationWaiting && slices.Contains(t.Players, userID):
 			return
 		}
 		if t == nil || t.Status == stationDone {
@@ -385,7 +419,7 @@ func (r *room) tagCommand(userID string, at point, action string) {
 		}
 		t.Players = append(t.Players, userID)
 	case "leave":
-		if t == nil || !slices.Contains(t.Players, userID) {
+		if t == nil || t.Status == stationDone || !slices.Contains(t.Players, userID) {
 			return
 		}
 		r.dropTagger(userID)
@@ -394,7 +428,7 @@ func (r *room) tagCommand(userID string, at point, action string) {
 			return
 		}
 		now := r.now()
-		t.Status, t.Deadline, t.counted = stationPlaying, r.deadline(tagLength), now
+		t.Status, t.Deadline, t.CountedAt = stationPlaying, r.deadline(tagLength), now.UTC()
 		t.It = t.Players[rand.IntN(len(t.Players))]
 		t.immune, t.steps = map[string]time.Time{}, map[string]*bucket{}
 		for _, id := range t.Players {
@@ -418,11 +452,12 @@ func (r *room) countTag() {
 		if now.After(*t.Deadline) {
 			now = *t.Deadline
 		}
-		t.Seconds[t.It] += now.Sub(t.counted).Seconds()
-		t.counted = now
+		t.Seconds[t.It] += now.Sub(t.CountedAt).Seconds()
+		t.CountedAt = now.UTC()
 	}
 }
 
+// dropTagger takes someone out of a round that has not finished.
 func (r *room) dropTagger(userID string) {
 	t := r.games.tag
 	r.countTag()
@@ -432,8 +467,6 @@ func (r *room) dropTagger(userID string) {
 	switch {
 	case len(t.Players) == 0:
 		r.games.tag = nil
-	case t.Status == stationDone:
-		t.Winners = slices.DeleteFunc(t.Winners, func(id string) bool { return id == userID })
 	case t.Status == stationPlaying && len(t.Players) == 1:
 		r.endTag()
 	case t.It == userID:
@@ -530,11 +563,16 @@ func (r *room) settleGames() {
 		r.games.dirty = true
 	}
 
-	if t := r.games.tag; t != nil {
+	if t := r.games.tag; t != nil && t.Status == stationDone {
+		// The result stays while anyone who played is still here.
+		if !slices.ContainsFunc(t.Players, func(id string) bool { _, present := r.players[id]; return present }) {
+			r.games.tag = nil
+			r.games.dirty = true
+		}
+	} else if t != nil {
 		for _, id := range slices.Clone(t.Players) {
 			player, present := r.players[id]
-			// A finished round keeps its result until the player leaves the space.
-			if !present || t.Status != stationDone && r.grid.areas[player.position] != "" {
+			if !present || r.grid.areas[player.position] != "" {
 				r.dropTagger(id)
 			}
 		}

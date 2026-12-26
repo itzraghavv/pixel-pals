@@ -17,7 +17,7 @@
 
 **Monitoring:** `make observe`, or set `OTEL_EXPORTER_OTLP_ENDPOINT=http://tempo:4318` and run `docker compose --profile observability up --build -d`. Grafana has a Pixel Pals dashboard and API traces with their SQL queries. Logs include `trace_id`. Prometheus evaluates the [alert rules](prometheus/alerts.yml) but sends no notifications.
 
-If you used the old MinIO setup, its volume is left behind; files in it are not migrated.
+If you used the old MinIO setup, `make up` removes its container, or run `docker compose up -d --remove-orphans`. Its volume is left behind; files in it are not migrated.
 
 ## Production
 
@@ -27,15 +27,20 @@ One server running [compose.prod.yaml](compose/compose.prod.yaml). This has been
 2. Create an R2 or S3 bucket with public reads. Allow `GET` and `PUT` with `Content-Type` from your domain in its CORS rules.
 3. Run the **Images** workflow from the GitHub Actions tab. It scans and publishes images tagged with the commit SHA.
 4. On the server, clone the repository, copy `infra/compose/.env.example` to `infra/compose/.env` and fill it in. If the packages are private, run `docker login ghcr.io`.
-5. Run `infra/scripts/deploy.sh <commit-sha>`. It pulls the images, saves a backup, migrates and starts the services.
+5. Check out the commit you are deploying, so the Compose file, Caddyfile and scripts match its images: `git fetch && git checkout <commit-sha>`.
+6. Run `infra/scripts/deploy.sh <commit-sha>`. It pulls the images, saves a backup, migrates, starts the services and waits until the API and both realtime servers are ready. If one never is, the script prints its logs and fails.
 
-To roll back the images, deploy an earlier SHA. Migrations are not reversed.
+To roll back, check out and deploy an earlier SHA. Migrations are not reversed.
+
+Browsers load images only from `ASSET_ORIGINS`. An avatar, element or thumbnail whose image is on another site is accepted by the API but does not appear, so upload images instead of linking to them.
 
 For the first admin, sign up in the app, then run from `infra/compose`:
 
 ```sh
 docker compose --env-file .env --env-file .release -f compose.prod.yaml run --rm --entrypoint /palsctl migrate promote-admin <username>
 ```
+
+Then sign out and in again, choose **Open the catalogue** and add at least one avatar. Until there is one, nobody else can get past the avatar page.
 
 ### Voice and video
 
@@ -49,13 +54,15 @@ LiveKit finds the server's public address with a public STUN server. Its built-i
 
 ### Backups
 
-The `backup` service saves a dump to `BACKUP_DIR` when it starts and every 24 hours, and deletes dumps older than seven days. Copy that folder off the server as well.
+The `backup` service saves a dump to `BACKUP_DIR` when it starts and every 24 hours, and deletes dumps older than seven days. Copy that folder off the server as well. Running focus timers and weekly focus rankings are kept in Redis, on its own volume; they survive a restart or `docker compose down`, but are not part of the dumps.
 
-To restore, stop the app and load a dump into the empty or existing database. **This replaces current data.** From `infra/compose`:
+To restore, stop the app, recreate the database and load a dump into it. **This replaces current data.** The load is one transaction, so a failed restore leaves an empty database and can be repeated. From `infra/compose`:
 
 ```sh
 alias dc='docker compose --env-file .env --env-file .release -f compose.prod.yaml'
 dc stop api realtime-a realtime-b
-dc run --rm --no-deps backup pg_restore --clean --if-exists --exit-on-error --no-owner -d pals /backups/<file>.dump
+dc run --rm --no-deps backup dropdb --if-exists --force pals
+dc run --rm --no-deps backup createdb pals
+dc run --rm --no-deps backup pg_restore --exit-on-error --single-transaction --no-owner -d pals /backups/<file>.dump
 dc up -d
 ```

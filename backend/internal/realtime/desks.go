@@ -26,8 +26,8 @@ const (
 // DeskStore keeps desks and their documents. Desks are off without it.
 type DeskStore interface {
 	ListDesks(context.Context, string) ([]db.Desk, error)
-	CreateDesk(context.Context, db.CreateDeskParams) error
 	DeleteDesk(context.Context, string) error
+	// SaveDesk creates the desk if it is not stored yet.
 	SaveDesk(context.Context, db.SaveDeskParams) error
 }
 
@@ -36,7 +36,9 @@ type desk struct {
 	at      point
 	updates [][]byte
 	size    int
-	dirty   bool
+	// version counts changes and saved is the last version known to be stored.
+	version, saved int
+	saving         bool
 	// compactor is who was asked to replace the first compactSeq updates.
 	compactor  *client
 	compactSeq int
@@ -46,9 +48,9 @@ type roomDesks struct {
 	list []*desk
 	// seats maps a user to the desk they are at.
 	seats  map[string]string
-	create func(id string, at point)
 	remove func(id string)
-	save   func(id string, updates [][]byte)
+	// save calls done, back in the room, with whether it worked.
+	save func(id string, at point, updates [][]byte, done func(ok bool))
 }
 
 type deskView struct {
@@ -80,15 +82,17 @@ func (r *room) findDesk(id string) *desk {
 	return nil
 }
 
-// deskAt is the desk someone standing on p can use: on it or next to it, and on
-// the same side of any private area wall.
+// deskAt is the desk someone standing on p can use: the closest one that they are
+// on or next to, on the same side of any private area wall.
 func (r *room) deskAt(p point) string {
+	id, best := "", 3 // A diagonal neighbour is 2 away.
 	for _, d := range r.desks.list {
-		if abs(d.at.X-p.X) <= 1 && abs(d.at.Y-p.Y) <= 1 && r.grid.areas[d.at] == r.grid.areas[p] {
-			return d.id
+		dx, dy := abs(d.at.X-p.X), abs(d.at.Y-p.Y)
+		if dx <= 1 && dy <= 1 && dx+dy < best && r.grid.areas[d.at] == r.grid.areas[p] {
+			id, best = d.id, dx+dy
 		}
 	}
-	return ""
+	return id
 }
 
 func (r *room) atDesk(id string) []string {
@@ -162,17 +166,37 @@ func (r *room) syncDesks() {
 	}
 }
 
+// saveDesk stores a desk's changes. After a failure the next save tries again.
 func (r *room) saveDesk(d *desk) {
-	if d.dirty && r.desks.save != nil {
-		d.dirty = false
-		r.desks.save(d.id, slices.Clone(d.updates))
+	if r.desks.save == nil || d.saving || d.saved == d.version {
+		return
 	}
+	version := d.version
+	d.saving = true
+	r.desks.save(d.id, d.at, slices.Clone(d.updates), func(ok bool) {
+		d.saving = false
+		if ok {
+			d.saved = version
+		}
+	})
 }
 
 func (r *room) saveDesks() {
 	for _, d := range r.desks.list {
 		r.saveDesk(d)
 	}
+}
+
+// saveDesksNow is for a stopping room, which will not hear how a running save ends.
+func (r *room) saveDesksNow() {
+	for _, d := range r.desks.list {
+		d.saving = false
+	}
+	r.saveDesks()
+}
+
+func (r *room) unsavedDesks() bool {
+	return slices.ContainsFunc(r.desks.list, func(d *desk) bool { return d.saved != d.version })
 }
 
 // seatedDesk returns the desk c is at, if it is the one they named.
@@ -215,7 +239,7 @@ func (r *room) editDesk(c *client, in deskRequest) {
 	}
 	d.updates = append(d.updates, in.Update)
 	d.size += len(in.Update)
-	d.dirty = true
+	d.version++
 	r.relayDesk(c, d, message{"desk-update", map[string]any{"id": d.id, "update": in.Update}})
 	if len(d.updates) > compactEntries || (d.size > compactBytes && len(d.updates) > compactEntries/5) {
 		r.compact(c, d)
@@ -232,7 +256,7 @@ func (r *room) snapshotDesk(c *client, in deskRequest) {
 		return
 	}
 	d.replace(append([][]byte{in.State}, d.updates[in.Seq:]...))
-	d.dirty = true
+	d.version++
 }
 
 func (r *room) deskCursor(c *client, in deskRequest) {
@@ -244,7 +268,7 @@ func (r *room) deskCursor(c *client, in deskRequest) {
 // manageDesk places a desk under the owner's feet, or removes one.
 func (r *room) manageDesk(c *client, in deskRequest) {
 	player, exists := r.players[c.UserID]
-	if !exists || player.client != c || !c.owner || r.desks.create == nil {
+	if !exists || player.client != c || !c.owner || r.desks.save == nil {
 		return
 	}
 	switch in.Action {
@@ -253,9 +277,9 @@ func (r *room) manageDesk(c *client, in deskRequest) {
 		if taken || len(r.desks.list) >= maxDesks {
 			return
 		}
-		d := &desk{id: service.ID(), at: player.position}
+		d := &desk{id: service.ID(), at: player.position, version: 1}
 		r.desks.list = append(r.desks.list, d)
-		r.desks.create(d.id, d.at)
+		r.saveDesk(d)
 	case "remove":
 		if r.findDesk(in.ID) == nil {
 			return
@@ -273,18 +297,20 @@ func (s *Server) bindDesks(r *room, spaceID string) {
 	if store == nil {
 		return
 	}
-	r.desks.create = func(id string, at point) {
-		s.later(func(ctx context.Context) error {
-			return store.CreateDesk(ctx, db.CreateDeskParams{ID: id, SpaceID: spaceID, X: int32(at.X), Y: int32(at.Y)})
-		})
-	}
 	r.desks.remove = func(id string) {
 		s.later(func(ctx context.Context) error { return store.DeleteDesk(ctx, id) })
 	}
-	r.desks.save = func(id string, updates [][]byte) {
-		s.later(func(ctx context.Context) error {
-			return store.SaveDesk(ctx, db.SaveDeskParams{ID: id, Updates: updates})
+	r.desks.save = func(id string, at point, updates [][]byte, done func(bool)) {
+		queued := s.later(func(ctx context.Context) error {
+			err := store.SaveDesk(ctx, db.SaveDeskParams{
+				ID: id, SpaceID: spaceID, X: int32(at.X), Y: int32(at.Y), Updates: updates,
+			})
+			r.call(s.ctx, func() { done(err == nil) })
+			return err
 		})
+		if !queued {
+			done(false)
+		}
 	}
 }
 

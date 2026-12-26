@@ -33,6 +33,8 @@ describe("replay", () => {
     expect(frameAt(events, 3_000).chat.map((line) => line.text)).toEqual([
       "hi",
     ]);
+    // Someone may be called Host, so the page needs the ID to mark the AI's messages.
+    expect(frameAt(events, 3_000).chat[0]?.userId).toBe("ada");
     expect(frameAt(events, 1_000_000).people[0]).toMatchObject({ x: 3 });
     expect(frameAt(events, 1_001_000).people).toEqual([]);
   });
@@ -47,5 +49,24 @@ describe("replay", () => {
     expect(lengthOf(spans)).toBe(3_500);
     expect(timeAt(spans, 2_500)).toBe(3_000);
     expect(timeAt(spans, 2_600)).toBe(1_000_100);
+  });
+
+  it("skips hours in which someone only left a tab open", () => {
+    const idle: ReplayEvent[] = [{ id: "0", type: "join", t: 0, user: ada }];
+    for (let minute = 1; minute <= 600; minute++)
+      idle.push({
+        id: `${minute}`,
+        type: "snapshot",
+        t: minute * 60_000,
+        users: [ada],
+      });
+    idle.push({
+      id: "x",
+      type: "move",
+      t: 36_010_000,
+      user: { ...ada, x: 1 },
+    });
+    expect(lengthOf(spansOf(idle))).toBe(0);
+    expect(frameAt(idle, 18_000_000).people).toHaveLength(1);
   });
 });

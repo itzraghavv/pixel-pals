@@ -22,12 +22,14 @@ const (
 	hostCall = "@host"
 
 	hostHistory     = 30
+	hostHistoryAge  = 24 * time.Hour
 	hostTimeout     = 30 * time.Second
 	maxHostReply    = 800
 	maxHostInFlight = 4
-	hostWelcome     = "I'm the AI host. Start a message to everyone with @host to ask who's here, what you missed, or for an icebreaker. When someone does, recent messages to everyone are sent to Anthropic's Claude to write the answer. Nearby and direct messages never are."
+	hostWelcome     = "I'm the AI host. Start a message to everyone with @host to ask who's here, what you missed, or for an icebreaker. When someone does, messages to everyone from the last 24 hours are sent to Anthropic's Claude to write the answer. Nearby and direct messages never are."
 	hostBusyText    = "I'm still answering another question. Ask me again in a moment."
 	hostTooSoonText = "Give me a few seconds before your next question."
+	hostPersonText  = "You've had all your answers for today. Ask me again tomorrow."
 	hostSpentText   = "I've reached my limit for today. Try me again tomorrow."
 	hostFailedText  = "Sorry, I couldn't answer that just now."
 	hostRefusedText = "Sorry, I can't help with that one."
@@ -67,6 +69,14 @@ func (r *room) hostTell(c *client, text string) {
 	if player, exists := r.players[c.UserID]; exists && player.client == c {
 		r.sendTo([]string{c.UserID}, message{"chat", hostMessage(channelDirect, c.UserID, text)})
 	}
+}
+
+// hostGreet marks the greeting's ID, so that a client that reconnects can keep the
+// one it has. The ID still sorts by send time.
+func (r *room) hostGreet(c *client) {
+	greeting := hostMessage(channelDirect, c.UserID, "Hi "+c.Username+"! "+hostWelcome)
+	greeting.ID += "-welcome"
+	r.sendTo([]string{c.UserID}, message{"chat", greeting})
 }
 
 // hostSay answers in the space chat. Replies are live only and not kept in chat history.
@@ -135,6 +145,9 @@ func (s *Server) answer(r *room, spaceID string, c *client, sent string, questio
 	case activity.HostTooSoon:
 		tell("too-soon", hostTooSoonText)
 		return
+	case activity.HostPersonSpent:
+		tell("person-spent", hostPersonText)
+		return
 	case activity.HostSpent:
 		tell("spent", hostSpentText)
 		return
@@ -151,6 +164,9 @@ func (s *Server) answer(r *room, spaceID string, c *client, sent string, questio
 		row := rows[i]
 		// The question itself may already be saved; it is sent separately.
 		if asked, ok := hostQuestion(row.Body); i == 0 && ok && asked == sent && row.UserID == c.UserID {
+			continue
+		}
+		if question.Now.Sub(row.CreatedAt.Time) > hostHistoryAge {
 			continue
 		}
 		question.History = append(question.History, aihost.Line{Name: row.Username, Text: row.Body, Time: row.CreatedAt.Time.UTC()})

@@ -4,9 +4,11 @@ import {
   RoomEvent,
   Track,
   VideoPresets,
+  type LocalTrack,
   type RemoteParticipant,
 } from "livekit-client";
 import { createStore } from "zustand/vanilla";
+import { ApiError } from "../api/client";
 import type { WorldSession } from "../world/session";
 import { audience, signalUrl, volumeAt } from "./rules";
 
@@ -57,6 +59,9 @@ export class Call {
   private room: Room | null = null;
   private unwatch: (() => void) | null = null;
   private allowed = "";
+  /** Devices this call opened, so that leaving can close them at any point. */
+  private devices: LocalTrack[] = [];
+  private readonly opening = new Map<"mic" | "camera", Room>();
 
   constructor(
     private readonly session: WorldSession,
@@ -86,7 +91,7 @@ export class Call {
     } catch (error) {
       if (this.room !== room) return;
       this.leave(
-        error instanceof Error && error.name === "ApiError"
+        error instanceof ApiError
           ? error.message
           : "The call could not be reached. Try again.",
       );
@@ -96,10 +101,12 @@ export class Call {
     this.allowed = "-";
     // Permissions go first, so nothing is ever published to the whole space.
     this.apply();
+    // The space closed while connecting, and that ended the call.
+    if (this.room !== room) return;
     this.unwatch = this.session.store.subscribe(() => this.apply());
     this.store.setState({ phase: "joined", silenced: !room.canPlaybackAudio });
     if (devices.mic) await this.setMic(true);
-    if (devices.camera) await this.setCamera(true);
+    if (devices.camera && this.room === room) await this.setCamera(true);
   }
 
   leave(notice: string | null = null): void {
@@ -107,6 +114,8 @@ export class Call {
     this.room = null;
     this.unwatch?.();
     this.unwatch = null;
+    this.devices.forEach((track) => track.stop());
+    this.devices = [];
     void room?.disconnect();
     this.store.setState({ ...IDLE, notice });
   }
@@ -119,19 +128,46 @@ export class Call {
   }
 
   private async setDevice(kind: "mic" | "camera", on: boolean): Promise<void> {
-    const local = this.room?.localParticipant;
-    if (!local) return;
+    const room = this.room;
+    if (!room || this.opening.get(kind) === room) return;
+    const local = room.localParticipant;
+    const source =
+      kind === "mic" ? Track.Source.Microphone : Track.Source.Camera;
     this.store.setState({ notice: null });
+    this.opening.set(kind, room);
     try {
-      await (kind === "mic"
-        ? local.setMicrophoneEnabled(on)
-        : local.setCameraEnabled(on));
+      if (on && !local.getTrackPublication(source)) {
+        await this.open(room, kind);
+      } else {
+        await (kind === "mic"
+          ? local.setMicrophoneEnabled(on)
+          : local.setCameraEnabled(on));
+      }
     } catch {
+      if (this.room !== room) return;
       this.store.setState({
         notice: `Your ${kind === "mic" ? "microphone" : "camera"} could not be started. Check the browser's permission.`,
       });
+    } finally {
+      if (this.opening.get(kind) === room) this.opening.delete(kind);
     }
     this.refresh();
+  }
+
+  /** Opens a device for the first time, unless they leave while it starts. */
+  private async open(room: Room, kind: "mic" | "camera"): Promise<void> {
+    const local = room.localParticipant;
+    const tracks = await local.createTracks(
+      kind === "mic" ? { audio: true } : { video: true },
+    );
+    if (this.room !== room) return tracks.forEach((track) => track.stop());
+    this.devices.push(...tracks);
+    try {
+      await Promise.all(tracks.map((track) => local.publishTrack(track)));
+    } catch (error) {
+      tracks.forEach((track) => track.stop());
+      throw error;
+    }
   }
 
   private listen(room: Room): void {

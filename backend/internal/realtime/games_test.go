@@ -74,8 +74,11 @@ func TestTicTacToe(t *testing.T) {
 	if s.Status != stationDone || strings.Join(s.Winners, ",") != "ada" {
 		t.Fatalf("result: %s %v", s.Status, s.Winners)
 	}
+	if s.PlayerX != "ada" {
+		t.Fatalf("X is %q", s.PlayerX)
+	}
 	g.do(bob, gameRequest{Action: "start", ID: s.ID})
-	if s.Status != stationPlaying || s.Turn != "bob" || s.Board[0] != "" {
+	if s.Status != stationPlaying || s.PlayerX != "bob" || s.Turn != "bob" || s.Board[0] != "" {
 		t.Fatalf("rematch: %+v", s)
 	}
 }
@@ -94,6 +97,10 @@ func TestTicTacToeForfeits(t *testing.T) {
 	if s.Status != stationDone || strings.Join(s.Winners, ",") != "bob" {
 		t.Fatalf("slow turn: %+v", s)
 	}
+	g.at("ada", 15, 15)
+	if s.PlayerX != "ada" {
+		t.Fatal("X changed hands when they stood up")
+	}
 	delete(g.players, "ada")
 	g.settleGames()
 	if len(g.games.stations) != 0 {
@@ -107,6 +114,12 @@ func TestStationPlacement(t *testing.T) {
 	g.do(ada, gameRequest{Action: "place", Game: gameQuiz})
 	if len(g.games.stations) != 0 {
 		t.Fatal("placed in a private area")
+	}
+	g.do(ada, gameRequest{Action: "sit", Game: gameTag})
+	for range 2 {
+		if msg := <-ada.out; msg.Type != "error" || g.games.tag != nil {
+			t.Fatalf("refusal not explained: %+v", msg)
+		}
 	}
 	g.at("ada", 4, 3)
 	g.do(bob, gameRequest{Action: "place", Game: gameQuiz})
@@ -142,6 +155,10 @@ func TestQuizHidesAnswersAndScores(t *testing.T) {
 	}
 	if s.Status != stationDone || s.Scores["ada"] != 5*200 || s.Scores["bob"] != 0 || strings.Join(s.Winners, ",") != "ada" {
 		t.Fatalf("result: %s %v %v", s.Status, s.Scores, s.Winners)
+	}
+	g.at("ada", 15, 15)
+	if len(s.Players) != 1 || s.Scores["ada"] != 5*200 || strings.Join(s.Winners, ",") != "ada" {
+		t.Fatalf("walking away changed the result: %+v", s)
 	}
 }
 
@@ -196,6 +213,17 @@ func TestTag(t *testing.T) {
 	g.wait(tagLength)
 	if tag.Status != stationDone || len(tag.Winners) == 0 {
 		t.Fatalf("round did not end: %+v", tag)
+	}
+	winners := strings.Join(tag.Winners, ",")
+	delete(g.players, tag.Winners[0])
+	g.settleGames()
+	if g.games.tag != tag || strings.Join(tag.Winners, ",") != winners {
+		t.Fatal("the winner leaving changed the result")
+	}
+	clear(g.players)
+	g.settleGames()
+	if g.games.tag != nil {
+		t.Fatal("the result outlived everyone who played")
 	}
 }
 

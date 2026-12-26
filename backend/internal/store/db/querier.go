@@ -16,9 +16,9 @@ type Querier interface {
 	ClearSpaceAreas(ctx context.Context, spaceID string) error
 	ClearSpaceElements(ctx context.Context, spaceID string) error
 	ConsumeRefresh(ctx context.Context, tokenHash string) (string, error)
+	CountSpaceElement(ctx context.Context, arg CountSpaceElementParams) (int64, error)
 	CreateAvatar(ctx context.Context, arg CreateAvatarParams) error
-	CreateChatMessage(ctx context.Context, arg CreateChatMessageParams) error
-	CreateDesk(ctx context.Context, arg CreateDeskParams) error
+	CreateChatMessages(ctx context.Context, arg CreateChatMessagesParams) error
 	CreateElement(ctx context.Context, arg CreateElementParams) error
 	CreateInvite(ctx context.Context, arg CreateInviteParams) error
 	CreateMap(ctx context.Context, arg CreateMapParams) error
@@ -64,7 +64,6 @@ type Querier interface {
 	SaveDesk(ctx context.Context, arg SaveDeskParams) error
 	SetAvatar(ctx context.Context, arg SetAvatarParams) error
 	SetSpaceReplay(ctx context.Context, arg SetSpaceReplayParams) error
-	SpaceUsesElement(ctx context.Context, arg SpaceUsesElementParams) (bool, error)
 	TrimChatMessages(ctx context.Context, spaceID string) error
 	UpdateElement(ctx context.Context, arg UpdateElementParams) (int64, error)
 	UpdatePassword(ctx context.Context, arg UpdatePasswordParams) error

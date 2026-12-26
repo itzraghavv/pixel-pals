@@ -76,8 +76,8 @@ func New(apiKey, model string, options ...option.RequestOption) *Host {
 		model = DefaultModel
 	}
 	// Nothing is taken from the environment, so only the configured key is ever spent.
-	// One retry keeps a slow or failing API from multiplying the cost of a question.
-	options = append([]option.RequestOption{option.WithoutEnvironmentDefaults(), option.WithAPIKey(apiKey), option.WithMaxRetries(1)}, options...)
+	// Retries are off, so that one budgeted question is one request.
+	options = append([]option.RequestOption{option.WithoutEnvironmentDefaults(), option.WithAPIKey(apiKey), option.WithMaxRetries(0)}, options...)
 	return &Host{client: anthropic.NewClient(options...), model: model}
 }
 

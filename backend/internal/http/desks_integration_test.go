@@ -22,12 +22,11 @@ func TestDesksKeepTheirDocument(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := repo.CreateDesk(ctx, db.CreateDeskParams{ID: "d1", SpaceID: "desk-space", X: 1, Y: 2}); err != nil {
-		t.Fatal(err)
-	}
-	updates := [][]byte{{0, 1, 2}, {255}}
-	if err := repo.SaveDesk(ctx, db.SaveDeskParams{ID: "d1", Updates: updates}); err != nil {
-		t.Fatal(err)
+	// The first save creates the desk.
+	for _, updates := range [][][]byte{{}, {{0, 1, 2}, {255}}} {
+		if err := repo.SaveDesk(ctx, db.SaveDeskParams{ID: "d1", SpaceID: "desk-space", X: 1, Y: 2, Updates: updates}); err != nil {
+			t.Fatal(err)
+		}
 	}
 	desks, err := repo.ListDesks(ctx, "desk-space")
 	if err != nil || len(desks) != 1 || desks[0].X != 1 || desks[0].Y != 2 ||
