@@ -23,6 +23,7 @@ The first version of the backend was written in TypeScript (Express + `ws` + Pri
 | 05 | [Infrastructure PRD](./05-infrastructure-prd.md) | Repo layout, Docker, CI/CD, deployment, observability, security |
 | 06 | [Roadmap & Milestones](./06-roadmap.md) | Phased delivery plan with exit criteria |
 | 07 | [Feature Ideas](./07-feature-ideas.md) | Backlog of unique features to choose from after the infra milestones |
+| 15 | [Nearby voice and video PRD](./15-nearby-av-prd.md) | How PRD 04's audio and video is built, and what was left out |
 
 ## How to read these
 

@@ -36,6 +36,9 @@ services:
       S3_ACCESS_KEY: ${S3_ACCESS_KEY:?}
       S3_SECRET_KEY: ${S3_SECRET_KEY:?}
       S3_PUBLIC_URL: ${S3_PUBLIC_URL:?}
+      LIVEKIT_URL: /livekit
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
     depends_on: { migrate: { condition: service_completed_successfully }, redis: { condition: service_healthy } }
   realtime-a: &realtime
     image: ${IMAGE_PREFIX:?}-realtime:${TAG:?}
@@ -48,6 +51,18 @@ services:
       AI_HOST_DAILY_LIMIT: ${AI_HOST_DAILY_LIMIT:-100}
     depends_on: { migrate: { condition: service_completed_successfully }, redis: { condition: service_healthy } }
   realtime-b: *realtime
+  # Voice and video. Runs only with COMPOSE_PROFILES=av in .env; see infra/README.md.
+  livekit:
+    image: livekit/livekit-server:v1.14.1
+    profiles: [av]
+    restart: unless-stopped
+    environment:
+      LIVEKIT_CONFIG: |
+        keys: {'${LIVEKIT_API_KEY:-}': '${LIVEKIT_API_SECRET:-}'}
+        port: 7880
+        rtc: {tcp_port: 7881, udp_port: 7882, use_external_ip: true}
+        turn: {enabled: true, udp_port: 3478}
+    ports: ['7881:7881', '7882:7882/udp', '3478:3478/udp']
   web:
     image: ${IMAGE_PREFIX:?}-web:${TAG:?}
     restart: unless-stopped

@@ -88,6 +88,10 @@ services:
       COMPAT_V0: 'true'
       ALLOW_ADMIN_SIGNUP: 'false'
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      # Browsers reach LiveKit through Caddy, on the web app's own origin.
+      LIVEKIT_URL: /livekit
+      LIVEKIT_API_KEY: pals
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-pals-local-livekit-secret-for-development}
     ports: ['127.0.0.1:8080:8080']
     depends_on:
       migrate: {condition: service_completed_successfully}
@@ -120,6 +124,17 @@ services:
   realtime-b:
     <<: *realtime
     ports: []
+  # Forwards voice and video. Media ports are published on this machine only.
+  livekit:
+    image: livekit/livekit-server:v1.14.1
+    restart: unless-stopped
+    command: --node-ip ${LIVEKIT_NODE_IP:-127.0.0.1}
+    environment:
+      LIVEKIT_CONFIG: |
+        keys: {pals: '${LIVEKIT_API_SECRET:-pals-local-livekit-secret-for-development}'}
+        port: 7880
+        rtc: {tcp_port: 7881, udp_port: 7882, use_external_ip: false}
+    ports: ['127.0.0.1:7880:7880', '127.0.0.1:7881:7881', '127.0.0.1:7882:7882/udp']
   web:
     image: pixel-pals-web
     restart: unless-stopped
@@ -134,7 +149,7 @@ services:
       ASSET_ORIGIN: http://localhost:9000
     ports: ['127.0.0.1:${PORT:-8000}:8000']
     volumes: [./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro]
-    depends_on: [api, realtime-a, realtime-b, web]
+    depends_on: [api, realtime-a, realtime-b, web, livekit]
 
   # docker compose --profile observability up -d, with
   # OTEL_EXPORTER_OTLP_ENDPOINT=http://tempo:4318 set to export traces.

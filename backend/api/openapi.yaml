@@ -862,6 +862,43 @@ paths:
         name: id
         required: true
         schema: *id002
+  /api/v1/space/{id}/av-token:
+    post:
+      operationId: createAVToken
+      description: 'Owner/member only. A LiveKit token, valid for 1 hour, to publish a
+        camera and microphone in the room of this space. 503 AV_DISABLED when voice and
+        video are not set up. Missing space: 404, or 400 with COMPAT_V0=true.'
+      security:
+      - bearerAuth: []
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url:
+                    type: string
+                    description: A ws or wss URL, or a path on the web origin.
+                  token:
+                    type: string
+                required:
+                - url
+                - token
+                additionalProperties: false
+        default:
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/space/{id}/messages:
     get:
       operationId: listMessages
@@ -1512,6 +1549,9 @@ components:
             $ref: '#/components/schemas/AreaTile'
         replayEnabled:
           type: boolean
+        callsEnabled:
+          type: boolean
+          description: Whether this server has voice and video set up.
       required:
       - id
       - name
@@ -1520,6 +1560,7 @@ components:
       - role
       - areas
       - replayEnabled
+      - callsEnabled
       additionalProperties: false
     AreaTile:
       type: object
