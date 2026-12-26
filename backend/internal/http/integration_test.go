@@ -219,6 +219,23 @@ func TestAPIContract(t *testing.T) {
 	if len(saved["elements"].([]any)) != 2 || len(saved["areas"].([]any)) != 1 || saved["role"] != "member" {
 		t.Fatal("rejected layouts must not change the space", saved)
 	}
+	// A tab that opened the space earlier cannot undo a newer save.
+	opened := saved["layoutVersion"].(string)
+	with := func(version, layout string) string {
+		return strings.Replace(layout, `{"elements"`, fmt.Sprintf(`{"version":%q,"elements"`, version), 1)
+	}
+	changed := strings.Replace(layout, `"x":0`, `"x":2`, 1)
+	newer, _ := request("PUT", path+"/layout", with(opened, changed), owner, 200)
+	refused, _ := request("PUT", path+"/layout", with(opened, `{"elements":[],"areas":[]}`), owner, 409)
+	if refused["error"].(map[string]any)["code"] != "LAYOUT_CHANGED" {
+		t.Fatal(refused)
+	}
+	saved, _ = request("GET", path, "", owner, 200)
+	if len(saved["elements"].([]any)) != 2 || saved["layoutVersion"] != newer["version"] {
+		t.Fatal("a refused save changed the space", saved)
+	}
+	request("PUT", path+"/layout", with(opened, changed), owner, 200) // The same content again.
+	request("PUT", path+"/layout", with(newer["version"].(string), layout), owner, 200)
 	// Only the newest 200 messages survive, and pages walk back without gaps.
 	for i := range 205 {
 		if e := s.Service.Repo.CreateChatMessages(context.Background(), db.CreateChatMessagesParams{Ids: []string{fmt.Sprintf("m%03d", i)}, SpaceID: spaceID, UserIds: []string{ownerID}, Bodies: []string{"hello"}, CreatedAts: []pgtype.Timestamptz{{Time: time.Now(), Valid: true}}}); e != nil {
@@ -275,7 +292,7 @@ func TestAPIContract(t *testing.T) {
 		t.Fatal("deleting an element changed a space", saved)
 	}
 	fresh, _ := request("POST", "/api/v1/space", `{"name":"Fresh","dimensions":"10x10"}`, owner, 200)
-	refused, _ := request("PUT", "/api/v1/space/"+fresh["spaceId"].(string)+"/layout", layout, owner, 400)
+	refused, _ = request("PUT", "/api/v1/space/"+fresh["spaceId"].(string)+"/layout", layout, owner, 400)
 	if message := refused["error"].(map[string]any)["message"].(string); !strings.Contains(message, "2 by 2 element in column 1, row 1") {
 		t.Fatal("refusal does not locate the deleted element", message)
 	}

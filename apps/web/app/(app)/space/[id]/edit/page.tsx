@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { LayoutEditor } from "@/components/layout-editor";
 import { ButtonLink, ErrorNote, Loading, Panel } from "@/components/ui";
 import { api, type Space } from "@/lib/api/client";
@@ -48,10 +48,18 @@ function Editor({ space }: { space: Space }) {
     [space.dimensions],
   );
   const initial = useMemo(() => layoutOf(space), [space]);
+  // Not taken from later refetches: the editor keeps showing what it opened with.
+  const version = useRef(space.layoutVersion);
   const save = useMutation({
-    mutationFn: (layout: Layout) => api.saveLayout(space.id, toRequest(layout)),
-    onSuccess: () =>
-      queries.invalidateQueries({ queryKey: ["space", space.id] }),
+    mutationFn: (layout: Layout) =>
+      api.saveLayout(space.id, {
+        ...toRequest(layout),
+        version: version.current,
+      }),
+    onSuccess: (saved) => {
+      version.current = saved.version;
+      return queries.invalidateQueries({ queryKey: ["space", space.id] });
+    },
   });
   return (
     <div className="grid h-dvh grid-rows-[auto_minmax(0,1fr)]">
