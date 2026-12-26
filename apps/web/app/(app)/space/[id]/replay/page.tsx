@@ -52,8 +52,9 @@ export default function ReplayPage() {
           )}
           <p className="text-sm text-slate">
             Up to the last 24 hours, and less in a busy space, where the oldest
-            moments make room for new ones. Quiet stretches are skipped. Private
-            areas are never recorded.
+            moments make room for new ones. Quiet stretches are skipped. People
+            inside private areas are not shown, but what they write to the whole
+            space is, with their name.
           </p>
         </>
       )}
