@@ -90,6 +90,10 @@ INSERT INTO space_events (space_id) VALUES ('space-id');
 COMMIT;
 ```
 
+### Mini-games
+
+Send `{"type":"game","payload":{"action":"place","game":"tictactoe"}}` to set up a table where you stand. Every change comes back to the room as `games`. Actions and rules are in [PRD 13](../apps/docs/13-mini-games-prd.md).
+
 ### Routing multiple nodes
 
 The [Caddyfile](../infra/caddy/Caddyfile) implements this for local and production stacks. Use a stable upstream pool and hash `spaceId` from the WebSocket URL. Realtime validates the query value against the join payload. Keep one authoritative room per space by draining or reconnecting affected sockets when changing the upstream pool. Redis carries layout invalidations between nodes. [Caddy load-balancing documentation](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#load-balancing)

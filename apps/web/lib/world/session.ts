@@ -3,6 +3,7 @@ import type { ChatHistoryMessage, Space } from "../api/client";
 import { Emitter } from "../emitter";
 import { EMOTE_MS, type Emote } from "./emotes";
 import { focusTimer, type FocusAction, type FocusTimer } from "./focus";
+import { gamesFrom, type GameAction, type Games } from "./games";
 import {
   Grid,
   parseDimensions,
@@ -40,6 +41,8 @@ export type RoomState = {
   chatVisible: boolean;
   notice: string | null;
   focus: FocusTimer | null;
+  games: Games | null;
+  gameNotice: string | null;
   recording: boolean;
   /** Reactions still showing. A repeat is a new object, so it can be shown again. */
   emotes: Record<string, { emoji: Emote }>;
@@ -79,6 +82,8 @@ export class WorldSession {
     chatVisible: false,
     notice: null,
     focus: null,
+    games: null,
+    gameNotice: null,
     recording: false,
     emotes: {},
   }));
@@ -164,6 +169,11 @@ export class WorldSession {
     return this.client.send({ type: "focus", payload: action });
   }
 
+  play(action: GameAction): boolean {
+    this.store.setState({ gameNotice: null });
+    return this.client.send({ type: "game", payload: action });
+  }
+
   emote(emoji: Emote): boolean {
     return this.client.send({ type: "emote", payload: { emoji } });
   }
@@ -233,8 +243,10 @@ export class WorldSession {
           players,
           nearby: [],
           notice: null,
-          // A running timer is sent right after this.
+          // A running timer and any games are sent right after this.
           focus: null,
+          games: null,
+          gameNotice: null,
           recording: false,
         });
         this.clearEmotes();
@@ -288,6 +300,11 @@ export class WorldSession {
       case "recording":
         this.store.setState({ recording: message.payload.enabled });
         break;
+      case "games":
+        this.store.setState({
+          games: gamesFrom(message.payload, Date.now()),
+        });
+        break;
       case "focus":
         this.store.setState({
           focus: focusTimer(message.payload, Date.now()),
@@ -311,6 +328,9 @@ export class WorldSession {
         break;
       case "error":
         // Fatal errors also close the socket, which reports them through the status.
+        if (message.payload.code === "game-refused") {
+          this.store.setState({ gameNotice: message.payload.message });
+        }
         if (message.payload.code === "recipient-unavailable") {
           this.store.setState({
             notice:
