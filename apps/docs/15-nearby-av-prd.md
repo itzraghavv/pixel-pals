@@ -11,6 +11,7 @@ Walk up to someone and you can see and hear them. Walk away and you cannot.
 ## 2. Non-goals
 
 - Screen share (AV-09), recording, transcription, stage or broadcast mode.
+- Video in space replay.
 - Capping the call's size. Very large spaces have not been sized or load tested.
 
 ## 3. How it works

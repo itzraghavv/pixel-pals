@@ -1,6 +1,8 @@
 import type * as Phaser from "phaser";
 import { isSheetSize } from "../sheet";
 import { layoutOf } from "../editor/layout";
+import { phaseAt } from "../world/focus";
+import { drawDesks } from "./desks";
 import { parseDimensions, type Direction, type Footprint } from "../world/grid";
 import {
   NEARBY_RADIUS,
@@ -38,6 +40,8 @@ export class WorldScene extends TileScene {
   private ring?: Phaser.GameObjects.Graphics;
   private following: string | null = null;
   private stopListening: (() => void)[] = [];
+  private focusPhase: "focus" | "break" | null = null;
+  private tables: Phaser.GameObjects.Container[] = [];
 
   constructor(private readonly session: WorldSession) {
     super("world");
@@ -50,6 +54,7 @@ export class WorldScene extends TileScene {
     const reach = (NEARBY_RADIUS + 0.5) * TILE;
     this.ring.strokeRoundedRect(-reach, -reach, reach * 2, reach * 2, 8);
     this.ring.setVisible(false);
+    const desks = this.add.graphics().setDepth(6);
 
     const { events, store } = this.session;
     this.stopListening = [
@@ -62,10 +67,17 @@ export class WorldScene extends TileScene {
       events.on("pal-changed", (player) => this.dressPal(player)),
       events.on("cared", ({ userId, action }) => this.react(userId, action)),
       store.subscribe((state, previous) => {
-        if (state.nearby !== previous.nearby) this.paintLabels();
+        if (state.nearby !== previous.nearby || state.focus !== previous.focus)
+          this.paintLabels();
+        if (state.desks !== previous.desks) drawDesks(desks, state.desks);
+        if (state.games !== previous.games) {
+          this.drawTables();
+          this.paintLabels();
+        }
         if (state.emotes !== previous.emotes) this.paintEmotes(previous.emotes);
       }),
     ];
+    drawDesks(desks, store.getState().desks);
     this.events.once("shutdown", this.stop, this);
     this.events.once("destroy", this.stop, this);
     this.input.on("pointerup", (pointer: Phaser.Input.Pointer) => {
@@ -77,6 +89,7 @@ export class WorldScene extends TileScene {
     });
     this.drawSpace();
     this.reset();
+    this.drawTables();
   }
 
   /** The part of the map on screen, in tiles, for the minimap. */
@@ -93,6 +106,9 @@ export class WorldScene extends TileScene {
   }
 
   override update(time: number): void {
+    const { focus } = this.session.store.getState();
+    const phase = focus ? phaseAt(focus, Date.now()).name : null;
+    if (phase !== this.focusPhase) this.paintLabels();
     for (const actor of this.actors.values()) {
       actor.body.setDepth(10.5 + actor.body.y);
       if (actor.emote) this.placeEmote(actor.body, actor.emote);
@@ -136,6 +152,28 @@ export class WorldScene extends TileScene {
     }
     this.paintLabels();
     if (selfId) this.follow(selfId);
+  }
+
+  /** Game tables are drawn over the floor and under the people. */
+  private drawTables(): void {
+    this.tables.forEach((table) => table.destroy());
+    const stations = this.session.store.getState().games?.stations ?? [];
+    this.tables = stations.map(({ x, y, kind }) => {
+      const top = this.add
+        .rectangle(0, 0, TILE - 4, TILE - 8, 0x9a6b4f)
+        .setStrokeStyle(2, 0x1d2b3a);
+      const sign = this.add
+        .text(0, 0, kind === "quiz" ? "?" : "#", {
+          fontFamily: UI_FONT,
+          fontSize: "18px",
+          color: "#ffffff",
+        })
+        .setOrigin(0.5)
+        .setResolution(4);
+      return this.add
+        .container((x + 0.5) * TILE, (y + 0.5) * TILE, [top, sign])
+        .setDepth(10.3 + y * TILE);
+    });
   }
 
   private follow(id: string): void {
@@ -350,14 +388,24 @@ export class WorldScene extends TileScene {
   }
 
   private paintLabels(): void {
-    const { nearby, selfId, players } = this.session.store.getState();
+    const { nearby, selfId, focus, players, games } =
+      this.session.store.getState();
+    this.focusPhase = focus ? phaseAt(focus, Date.now()).name : null;
     for (const [id, { label }] of this.actors) {
-      label.setText(players[id]?.username ?? "");
+      const name = players[id]?.username ?? "";
+      const status = focus?.participants.includes(id)
+        ? this.focusPhase === "focus"
+          ? " · focusing"
+          : " · break"
+        : "";
+      const it = games?.tag?.it === id;
+      label.setText(name + status + (it ? " · it" : ""));
       const highlighted = id === selfId || nearby.includes(id);
       label.setBackgroundColor(
         id === selfId ? "#1d2b3a" : highlighted ? "#ffcf56" : "#1d2b3a99",
       );
       label.setColor(id !== selfId && highlighted ? "#1d2b3a" : "#ffffff");
+      if (it) label.setBackgroundColor("#c94b66").setColor("#ffffff");
     }
   }
 }

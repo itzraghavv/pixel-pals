@@ -449,6 +449,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/space/{id}/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Owner/member only. Recorded events from the last 24 hours, oldest first. Empty while replay is off. Page with after while hasMore is true. */
+        get: operations["listReplay"];
+        /** @description Owner only. Switching replay off erases everything recorded. */
+        put: operations["setReplay"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/space/{id}/focus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Owner/member only. The caller's focus record across all spaces and this week's ranking for this space. Weeks and days are UTC and weeks start on Monday. Missing space: 404. */
+        get: operations["focusStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/invites/{token}/accept": {
         parameters: {
             query?: never;
@@ -492,6 +527,20 @@ export interface components {
                 message: string;
             };
         };
+        FocusSummary: {
+            /** Format: date */
+            weekStart: string;
+            me: {
+                todaySeconds: number;
+                totalSeconds: number;
+                streakDays: number;
+            };
+            leaderboard: {
+                userId: string;
+                username: string;
+                seconds: number;
+            }[];
+        };
         PalInput: {
             /** @enum {string} */
             species: "ember" | "pebble" | "sprout";
@@ -511,6 +560,24 @@ export interface components {
         };
         PalResponse: {
             pal: components["schemas"]["Pal"] | null;
+        };
+        ReplayUser: {
+            userId: string;
+            username?: string;
+            avatarUrl?: string;
+            x: number;
+            y: number;
+            dir?: string;
+        };
+        ReplayEvent: {
+            id: string;
+            /** @enum {string} */
+            type: "snapshot" | "join" | "move" | "leave" | "chat";
+            /** @description Unix milliseconds. */
+            t: number;
+            user?: components["schemas"]["ReplayUser"];
+            users?: components["schemas"]["ReplayUser"][];
+            text?: string;
         };
         Message: {
             message: string;
@@ -603,6 +670,7 @@ export interface components {
             /** @enum {string} */
             role: "owner" | "member";
             areas: components["schemas"]["AreaTile"][];
+            replayEnabled: boolean;
             /** @description Whether this server has voice and video set up. */
             callsEnabled: boolean;
             /** @description Changes whenever an element or area does. Send it back when saving. */
@@ -1612,6 +1680,114 @@ export interface operations {
                 };
             };
             /** @description Structured error; authorization: missing token 403, invalid token 401. A blank, long or invisible name: 400. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listReplay: {
+        parameters: {
+            query?: {
+                after?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        events: components["schemas"]["ReplayEvent"][];
+                        hasMore: boolean;
+                    };
+                };
+            };
+            /** @description Structured error; authorization: missing token 403, invalid token 401. Missing space: 404. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setReplay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                    };
+                };
+            };
+            /** @description Structured error; authorization: missing token 403, invalid token 401. Missing space: 404. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    focusStats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusSummary"];
+                };
+            };
+            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. */
             default: {
                 headers: {
                     [name: string]: unknown;

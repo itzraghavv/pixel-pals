@@ -101,6 +101,7 @@ func (r *room) chat(c *client, in chatRequest) {
 			r.saveChat(chat)
 		}
 		r.earnChat(c)
+		r.recordChat(c, chat.Text)
 	}
 }
 

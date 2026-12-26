@@ -49,6 +49,8 @@ func (fixtureRepo) BulkMetadata(context.Context, []string) ([]db.BulkMetadataRow
 
 func (fixtureRepo) CreateChatMessages(context.Context, db.CreateChatMessagesParams) error { return nil }
 
+func (fixtureRepo) AddFocusSeconds(context.Context, db.AddFocusSecondsParams) error { return nil }
+
 func (fixtureRepo) GetPal(context.Context, string) (db.Pal, error)    { return db.Pal{}, pgx.ErrNoRows }
 func (fixtureRepo) AddPalXP(context.Context, db.AddPalXPParams) error { return nil }
 func (fixtureRepo) PetPal(context.Context, string) error              { return nil }

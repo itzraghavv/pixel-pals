@@ -42,6 +42,7 @@ const space: Space = {
   name: "S",
   dimensions: "6x3",
   role: "owner",
+  replayEnabled: false,
   callsEnabled: false,
   layoutVersion: "v1",
   areas: [],

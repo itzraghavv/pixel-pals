@@ -14,6 +14,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
 	"github.com/go-playground/validator/v10"
+	"github.com/itzraghavv/pixel-pals/backend/internal/activity"
 	"github.com/itzraghavv/pixel-pals/backend/internal/auth"
 	"github.com/itzraghavv/pixel-pals/backend/internal/av"
 	"github.com/itzraghavv/pixel-pals/backend/internal/platform"
@@ -34,6 +35,10 @@ type Server struct {
 	Upload    UploadSigner
 	Metrics   *Metrics
 	RateLimit func(context.Context, string) (bool, error)
+	// Leaderboard reads this week's focus times for a space.
+	Leaderboard func(ctx context.Context, spaceID string, at time.Time) ([]activity.FocusScore, error)
+	// Replay reads and erases recorded space events.
+	Replay ReplayStore
 	// AV is nil when voice and video are off.
 	AV *av.Config
 }
@@ -107,6 +112,9 @@ func (s *Server) Router() http.Handler {
 			r.Delete("/space/{id}", s.deleteSpace)
 			r.Get("/space/{id}/messages", s.messages)
 			r.Post("/space/{id}/av-token", s.avToken)
+			r.Get("/space/{id}/focus", s.focus)
+			r.Get("/space/{id}/replay", s.replay)
+			r.Put("/space/{id}/replay", s.setReplay)
 			r.Post("/space/{id}/invites", s.invite)
 			r.Post("/invites/{token}/accept", s.acceptInvite)
 			r.Route("/admin", func(r chi.Router) {

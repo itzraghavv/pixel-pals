@@ -15,7 +15,7 @@ Score each candidate 1–5 on:
 
 ## Candidates
 
-> **2026-12-26:** all six were built. Only idea 1 was kept; ideas 2 to 6 were removed to keep the app small.
+> **2026-12-26:** all six were built. Ideas 1, 2, 3, 4 and 6 are in the app; idea 5, the AI room host, was removed.
 
 ### 1. Pals — pet companions
 

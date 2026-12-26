@@ -8,10 +8,11 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+	"github.com/itzraghavv/pixel-pals/backend/internal/activity"
 	"github.com/itzraghavv/pixel-pals/backend/internal/pal"
 )
 
-// tickInterval paces periodic room work such as pal experience and moods.
+// tickInterval paces periodic room work such as recording focus time.
 const tickInterval = 15 * time.Second
 
 const (
@@ -52,6 +53,7 @@ type presence struct {
 
 type client struct {
 	identity
+	owner    bool
 	pal      *companion
 	out      chan delivery
 	stopped  chan struct{}
@@ -95,34 +97,55 @@ type room struct {
 	saveCare        func(userID, action string)
 	// claimChat runs earned, back in the room, if this person has not earned from chat lately.
 	claimChat func(userID string, earned func())
+	focus     roomFocus
+	replay    roomReplay
+	games     roomGames
+	desks     roomDesks
 	now       func() time.Time
 }
 
 func newRoom() *room {
 	return &room{
 		commands: make(chan roomCommand), done: make(chan struct{}),
-		players: make(map[string]participant), now: time.Now,
+		players: make(map[string]participant), desks: roomDesks{seats: make(map[string]string)},
+		focus: roomFocus{since: make(map[string]time.Time)}, now: time.Now,
 	}
 }
 
 func (r *room) run(ctx context.Context, idle time.Duration) {
 	timer := time.NewTimer(idle)
 	ticker := time.NewTicker(tickInterval)
+	gameTicker := time.NewTicker(gameTickEvery)
+	defer gameTicker.Stop()
 	defer close(r.done)
 	defer timer.Stop()
 	defer ticker.Stop()
 	for {
 		select {
 		case <-ctx.Done():
+			r.recordAllFocus()
+			r.saveDesksNow()
+			if len(r.players) > 0 {
+				r.record(activity.ReplayEvent{Type: "snapshot"})
+			}
 			for _, player := range r.players {
 				r.settlePal(player.client)
 				player.client.stop(closeReason{1012, "Service restart"})
 			}
 			return
 		case <-timer.C:
+			if r.unsavedDesks() {
+				timer.Reset(idle)
+				continue
+			}
 			return
 		case <-ticker.C:
+			r.tickFocus()
 			r.tickPals()
+			r.tickReplay()
+			r.saveDesks()
+		case <-gameTicker.C:
+			r.settleGames()
 		case command := <-r.commands:
 			wasEmpty := len(r.players) == 0
 			command.run()
@@ -130,6 +153,8 @@ func (r *room) run(ctx context.Context, idle time.Duration) {
 				r.proximityDirty = false
 				r.updateProximity()
 			}
+			r.syncDesks()
+			r.settleGames()
 			switch {
 			case wasEmpty && len(r.players) > 0:
 				timer.Stop()
@@ -179,10 +204,33 @@ func (r *room) join(c *client) error {
 
 	if old, exists := r.players[c.UserID]; exists {
 		old.client.stop(closeReason{closeReplaced, "Session replaced"})
+		r.recordLeave(c.UserID) // They may come back inside a private area, which is not recorded.
 	}
 	r.players[c.UserID] = participant{client: c, position: position, direction: "down"}
 	r.proximityDirty = true
 	r.broadcast(c.UserID, message{"user-joined", self})
+	delete(r.desks.seats, c.UserID) // A new connection needs its desk sent again.
+	if len(r.desks.list) > 0 {
+		r.send(c, r.deskList())
+	}
+	if r.replay.on {
+		r.send(c, recording(true))
+		if r.now().Sub(r.replay.snapshotAt) >= snapshotEvery {
+			r.snapshot()
+		} else {
+			r.recordJoin(r.players[c.UserID])
+		}
+	}
+	if r.focusMember(c.UserID) {
+		r.recordFocus(c.UserID) // A replaced session keeps what it earned.
+		r.focus.since[c.UserID] = r.now()
+	}
+	if r.focus.timer != nil {
+		r.send(c, message{"focus", r.focusState()})
+	}
+	if r.hasGames() {
+		r.send(c, r.gamesMessage())
+	}
 	return nil
 }
 
@@ -196,15 +244,17 @@ func (r *room) move(c *client, target point) {
 		return
 	}
 	dir := direction(player.position, target)
-	if dir == "" || !r.grid.free(target) {
+	if dir == "" || !r.grid.free(target) || !r.allowStep(c.UserID) {
 		r.rejectMove(c)
 		return
 	}
 	r.proximityDirty = r.proximityDirty || r.proximityEdgesChanged(c.UserID, player.position, target)
+	from := player.position
 	player.position = target
 	player.direction = dir
 	r.players[c.UserID] = player
 	r.broadcastMovement(player, c.UserID)
+	r.recordMove(from, player)
 }
 
 func (r *room) rejectMove(c *client) {
@@ -278,5 +328,8 @@ func (r *room) broadcast(except string, msg message) {
 
 // departed runs while the player is still in the room, just before removal.
 func (r *room) departed(userID string) {
+	r.recordLeave(userID)
+	r.recordFocus(userID)
+	delete(r.focus.since, userID)
 	r.settlePal(r.players[userID].client)
 }

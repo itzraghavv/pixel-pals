@@ -1,8 +1,9 @@
 "use client";
 
-import { memo } from "react";
+import { memo, useEffect, useState } from "react";
 import { useStore } from "zustand";
 import { emoteName } from "@/lib/world/emotes";
+import { phaseAt, type FocusTimer } from "@/lib/world/focus";
 import {
   CARE_REACH,
   type Player,
@@ -58,6 +59,9 @@ const Person = memo(function Person({
     state.nearby.includes(id),
   );
   const emote = useStore(session.store, (state) => state.emotes[id]?.emoji);
+  const focus = useStore(session.store, (state) =>
+    state.focus?.participants.includes(id) ? state.focus : null,
+  );
   if (!person) return null;
   return (
     <li
@@ -82,6 +86,7 @@ const Person = memo(function Person({
           </span>
         )}
         {isNearby && <span className="bg-butter px-2 text-sm">Nearby</span>}
+        {focus && <FocusStatus timer={focus} />}
       </button>
       {!isSelf && (
         <button
@@ -97,6 +102,19 @@ const Person = memo(function Person({
     </li>
   );
 });
+
+function FocusStatus({ timer }: { timer: FocusTimer }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  return (
+    <span className="bg-pond px-2 text-sm">
+      {phaseAt(timer, now).name === "focus" ? "Focusing" : "On break"}
+    </span>
+  );
+}
 
 function PalRow({
   session,

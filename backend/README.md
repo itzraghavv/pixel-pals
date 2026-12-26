@@ -93,9 +93,13 @@ COMMIT;
 
 One node is the default; see [how to add a second](../infra/README.md#a-second-realtime-node). The [Caddyfile](../infra/caddy/Caddyfile) implements the routing for local and production stacks. Use a stable upstream pool and hash `spaceId` from the WebSocket URL. Realtime validates the query value against the join payload. Keep one authoritative room per space by draining or reconnecting affected sockets when changing the upstream pool. Redis carries layout invalidations between nodes. [Caddy load-balancing documentation](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#load-balancing)
 
-### Pals
+### Mini-games
 
-Pet companions ([PRD 09](../apps/docs/09-pals-prd.md)) live in the `pals` table, with care and chat cooldowns in Redis. Progress that could not be saved are counted in `realtime_background_writes_lost_total`, which raises the `BackgroundWritesLost` alert.
+Send `{"type":"game","payload":{"action":"place","game":"tictactoe"}}` to set up a table where you stand. Every change comes back to the room as `games`. Actions and rules are in [PRD 13](../apps/docs/13-mini-games-prd.md). Games live in the room's memory only.
+
+### Focus rooms, pals, replay and desks
+
+Focus rooms ([PRD 08](../apps/docs/08-focus-rooms-prd.md)) keep the shared timer and weekly leaderboard in Redis and daily totals in PostgreSQL. Pet companions ([PRD 09](../apps/docs/09-pals-prd.md)) live in the `pals` table, with care and chat cooldowns in Redis. Opt-in space replay ([PRD 10](../apps/docs/10-space-replay-prd.md)) is a Redis stream per space, kept for 24 hours. Pair-coding desks ([PRD 14](../apps/docs/14-pair-coding-desks-prd.md)) keep their shared documents in the `desks` table. Focus, pal, replay and desk writes that could not be saved are counted in `realtime_background_writes_lost_total`, which raises the `BackgroundWritesLost` alert.
 
 Realtime `/metrics` exposes active connections, active room actors, message counters by direction, and a histogram for encoding and queuing broadcasts. Keep it on private routing. A graceful restart sends `error` with code `server-restart` and closes sockets with 1012 so clients can reconnect.
 
