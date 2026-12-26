@@ -118,11 +118,24 @@ test("editor changes appear for people already inside", async ({ browser }) => {
     page.getByRole("button", { name: "Save layout" }),
   ).toBeDisabled();
 
+  // A second tab that opened the space now cannot undo what is saved after it.
+  const stale = await page.context().newPage();
+  await stale.goto(`${url}/edit`);
+  await expect(stale.locator("canvas")).toBeVisible();
+
   // Select the desk and delete it.
   await page.getByRole("button", { name: "Select and delete" }).click();
   await canvas.click({ position: { x: 300, y: 300 } });
   await page.keyboard.press("Delete");
-  await expect(page.getByRole("button", { name: "Save layout" })).toBeEnabled();
+  await page.getByRole("button", { name: "Save layout" }).click();
+  await expect(page.getByText("Layout saved.")).toBeVisible();
+  await stale.getByRole("button", { name: /^Rug/ }).click();
+  await stale.locator("canvas").click({ position: { x: 500, y: 400 } });
+  await stale.getByRole("button", { name: "Save layout" }).click();
+  await expect(stale.getByRole("alert")).toContainText("Reload the page");
+  await expect(
+    stale.getByRole("button", { name: "Save layout" }),
+  ).toBeEnabled();
 
   await guest.page.goto(`${url}/edit`);
   await expect(

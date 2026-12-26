@@ -44,6 +44,7 @@ const space: Space = {
   role: "owner",
   replayEnabled: false,
   callsEnabled: false,
+  layoutVersion: "v1",
   areas: [],
   elements: [{ id: "p", x: 3, y: 0, element }],
 };
