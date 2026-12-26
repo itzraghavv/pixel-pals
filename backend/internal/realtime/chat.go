@@ -100,6 +100,7 @@ func (r *room) chat(c *client, in chatRequest) {
 		if r.saveChat != nil {
 			r.saveChat(chat)
 		}
+		r.earnChat(c)
 	}
 }
 

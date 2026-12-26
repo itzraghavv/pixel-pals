@@ -36,6 +36,10 @@ type Repository interface {
 	BulkMetadata(context.Context, []string) ([]db.BulkMetadataRow, error)
 	CreateChatMessages(context.Context, db.CreateChatMessagesParams) error
 	AddFocusSeconds(context.Context, db.AddFocusSecondsParams) error
+	GetPal(context.Context, string) (db.Pal, error)
+	AddPalXP(context.Context, db.AddPalXPParams) error
+	PetPal(context.Context, string) error
+	FeedPal(context.Context, string) error
 	TrimChatMessages(context.Context, string) error
 }
 
@@ -46,6 +50,13 @@ type Options struct {
 	ProximityRadius int
 	// Focus stores shared timers and leaderboards. Focus rooms are off without it.
 	Focus FocusStore
+	// Care limits the experience from petting, feeding and chat. Care earns none without it.
+	Care CareStore
+}
+
+type CareStore interface {
+	Claim(ctx context.Context, carer, owner, action string) (bool, error)
+	ClaimChat(ctx context.Context, userID string) (bool, error)
 }
 
 type FocusStore interface {
@@ -238,6 +249,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 			if s.options.Focus != nil && json.Unmarshal(msg.Payload, &request) == nil && request.normalize() && actions.allow(time.Now()) {
 				r.call(s.ctx, func() { r.focusCommand(c, request) })
 			}
+		case "pal":
+			var request palRequest
+			if json.Unmarshal(msg.Payload, &request) == nil && request.valid() && actions.allow(time.Now()) {
+				s.care(r, c, request)
+			}
 		case "ping":
 			var ping struct {
 				T json.RawMessage `json:"t"`
@@ -286,6 +302,13 @@ func (s *Server) join(ctx context.Context, c *client, spaceID, token string) (*r
 		if len(metadata) > 0 {
 			c.AvatarURL = metadata[0].ImageUrl
 		}
+	}
+
+	switch own, err := s.repo.GetPal(ctx, user.ID); {
+	case err == nil:
+		c.pal = &companion{Pal: own}
+	case !service.Missing(err):
+		return nil, s.joinError(ctx, err)
 	}
 
 	for ctx.Err() == nil {
@@ -374,6 +397,7 @@ func (s *Server) getRoom(spaceID string) *room {
 	r.metrics = s.metrics
 	r.saveChat = func(chat chatMessage) { s.queueChat(chatRecord{spaceID, chat}) }
 	s.bindFocus(r, spaceID)
+	s.bindPals(r)
 	s.rooms[spaceID] = r
 	s.roomWorkers.Add(1)
 	s.metrics.rooms.Inc()
@@ -492,6 +516,50 @@ func (s *Server) loadFocus(ctx context.Context, r *room, spaceID string) {
 		return
 	}
 	r.restoreFocus(timer)
+}
+
+func (s *Server) bindPals(r *room) {
+	r.saveXP = func(userID string, points int) {
+		s.later(func(ctx context.Context) error {
+			return s.repo.AddPalXP(ctx, db.AddPalXPParams{UserID: userID, Points: int64(points)})
+		})
+	}
+	r.saveCare = func(userID, action string) {
+		s.later(func(ctx context.Context) error {
+			if action == "pet" {
+				return s.repo.PetPal(ctx, userID)
+			}
+			return s.repo.FeedPal(ctx, userID)
+		})
+	}
+	if s.options.Care == nil {
+		return
+	}
+	r.claimChat = func(userID string, earned func()) {
+		s.later(func(ctx context.Context) error {
+			first, err := s.options.Care.ClaimChat(ctx, userID)
+			if first {
+				r.call(s.ctx, earned)
+			}
+			return err
+		})
+	}
+}
+
+// care asks Redis away from the connection, so its own movement never waits for the answer.
+func (s *Server) care(r *room, c *client, request palRequest) {
+	happened := false
+	r.call(s.ctx, func() { happened = r.care(c, request) })
+	if !happened || s.options.Care == nil {
+		return
+	}
+	s.later(func(ctx context.Context) error {
+		first, err := s.options.Care.Claim(ctx, c.UserID, request.UserID, request.Action)
+		if first {
+			r.call(s.ctx, func() { r.rewardCare(request.UserID) })
+		}
+		return err
+	})
 }
 
 func (s *Server) reloadFocus(r *room, spaceID string) {

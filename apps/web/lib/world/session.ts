@@ -15,12 +15,15 @@ import {
   type ChatMessage,
   type ConnectionStatus,
   type EndReason,
+  type PalCare,
   type Presence,
   type ServerMessage,
 } from "./realtime";
 
 /** About six tiles per second, well under the server's limit of 20. */
 export const STEP_MS = 160;
+/** How close you must stand to look after someone else's pal. */
+export const CARE_REACH = 2;
 /** Matches the server's default PROXIMITY_RADIUS; used only to draw the ring. */
 export const NEARBY_RADIUS = 3;
 
@@ -46,6 +49,8 @@ export type WorldEvents = {
   left: string;
   layout: Space;
   "focus-user": string;
+  "pal-changed": Player;
+  cared: { userId: string; action: PalCare };
 };
 
 type Options = {
@@ -146,6 +151,10 @@ export class WorldSession {
 
   focusOn(action: FocusAction): boolean {
     return this.client.send({ type: "focus", payload: action });
+  }
+
+  care(userId: string, action: PalCare): boolean {
+    return this.client.send({ type: "pal", payload: { userId, action } });
   }
 
   setChatVisible(chatVisible: boolean): void {
@@ -257,6 +266,19 @@ export class WorldSession {
         this.store.setState({
           focus: focusTimer(message.payload, Date.now()),
         });
+        break;
+      case "pal": {
+        const player = state.players[message.payload.userId];
+        if (!player) break;
+        const changed = { ...player, pal: message.payload.pal };
+        this.store.setState({
+          players: { ...state.players, [changed.userId]: changed },
+        });
+        this.events.emit("pal-changed", changed);
+        break;
+      }
+      case "pal-reaction":
+        this.events.emit("cared", message.payload);
         break;
       case "space-updated":
         this.options.onLayoutChanged();

@@ -916,6 +916,51 @@ paths:
           minimum: 1
           maximum: 100
           default: 50
+  /api/v1/pal:
+    get:
+      operationId: getPal
+      description: The caller's pet companion, or null before one is chosen.
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PalResponse'
+        default:
+          description: 'Structured error; authorization: missing token 403, invalid
+            token 401.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: setPal
+      description: Adopt a pal, or change its species or name. Experience is kept.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PalInput'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PalResponse'
+        default:
+          description: 'Structured error; authorization: missing token 403, invalid
+            token 401. A blank, long or invisible name: 400.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/space/{id}/focus:
     get:
       operationId: focusStats
@@ -1048,6 +1093,59 @@ components:
       - weekStart
       - me
       - leaderboard
+      additionalProperties: false
+    PalInput:
+      type: object
+      properties:
+        species:
+          type: string
+          enum: [ember, pebble, sprout]
+        name:
+          type: string
+          minLength: 1
+          maxLength: 20
+      required:
+      - species
+      - name
+      additionalProperties: false
+    Pal:
+      type: object
+      properties:
+        species:
+          type: string
+          enum: [ember, pebble, sprout]
+        name:
+          type: string
+        level:
+          type: integer
+        mood:
+          type: string
+          enum: [happy, content, sleepy]
+        xp:
+          type: integer
+        levelXp:
+          type: integer
+          description: Experience at which the current level began.
+        nextLevelXp:
+          type: integer
+      required:
+      - species
+      - name
+      - level
+      - mood
+      - xp
+      - levelXp
+      - nextLevelXp
+      additionalProperties: false
+    PalResponse:
+      type: object
+      properties:
+        pal:
+          oneOf:
+          - $ref: '#/components/schemas/Pal'
+          - type: 'null'
+      required:
+      - pal
       additionalProperties: false
     Message:
       type: object

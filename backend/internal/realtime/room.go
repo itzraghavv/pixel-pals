@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+	"github.com/itzraghavv/pixel-pals/backend/internal/pal"
 )
 
 // tickInterval paces periodic room work such as recording focus time.
@@ -45,13 +46,15 @@ type identity struct {
 type presence struct {
 	identity
 	point
-	Direction string `json:"dir,omitempty"`
-	ID        string `json:"id,omitempty"`
+	Direction string    `json:"dir,omitempty"`
+	Pal       *pal.View `json:"pal,omitempty"`
+	ID        string    `json:"id,omitempty"`
 }
 
 type client struct {
 	identity
 	owner    bool
+	pal      *companion
 	out      chan delivery
 	stopped  chan struct{}
 	stopOnce sync.Once
@@ -92,8 +95,12 @@ type room struct {
 	proximityDirty  bool
 	metrics         *metrics
 	saveChat        func(chatMessage)
-	focus           roomFocus
-	now             func() time.Time
+	saveXP          func(userID string, points int)
+	saveCare        func(userID, action string)
+	// claimChat runs earned, back in the room, if this person has not earned from chat lately.
+	claimChat func(userID string, earned func())
+	focus     roomFocus
+	now       func() time.Time
 }
 
 func newRoom(compat bool) *room {
@@ -115,6 +122,7 @@ func (r *room) run(ctx context.Context, idle time.Duration) {
 		case <-ctx.Done():
 			r.recordAllFocus()
 			for _, player := range r.players {
+				r.settlePal(player.client)
 				player.client.stop(closeReason{1012, "Service restart"})
 			}
 			return
@@ -122,6 +130,7 @@ func (r *room) run(ctx context.Context, idle time.Duration) {
 			return
 		case <-ticker.C:
 			r.tickFocus()
+			r.tickPals()
 		case command := <-r.commands:
 			wasEmpty := len(r.players) == 0
 			command.run()
@@ -163,6 +172,7 @@ func (r *room) join(c *client) error {
 		return errNoSpawn
 	}
 
+	r.startPal(c, r.players[c.UserID].client)
 	self := r.presence(participant{client: c, position: position, direction: "down"})
 	users := make([]presence, 0, len(r.players))
 	for id, player := range r.players {
@@ -220,7 +230,7 @@ func (r *room) occupied(p point, except string) bool {
 }
 
 func (r *room) presence(p participant) presence {
-	result := presence{identity: p.client.identity, point: p.position, Direction: p.direction}
+	result := presence{identity: p.client.identity, point: p.position, Direction: p.direction, Pal: r.palView(p.client)}
 	if r.compat {
 		result.ID = result.UserID
 	}
@@ -317,4 +327,5 @@ func (r *room) broadcast(except string, msg message) {
 func (r *room) departed(userID string) {
 	r.recordFocus(userID)
 	delete(r.focus.since, userID)
+	r.settlePal(r.players[userID].client)
 }
