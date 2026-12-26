@@ -311,7 +311,7 @@ func TestAPIContract(t *testing.T) {
 	if e := pool.QueryRow(context.Background(), "SELECT count(*) FROM space_elements WHERE space_id=$1", spaceID).Scan(&count); e != nil || count != 0 {
 		t.Fatal("cascade failed", count, e)
 	}
-	if e := pool.QueryRow(context.Background(), "SELECT count(*) FROM space_events").Scan(&count); e != nil || count != 5 {
+	if e := pool.QueryRow(context.Background(), "SELECT count(*) FROM space_events").Scan(&count); e != nil || count != 8 {
 		t.Fatal("outbox missing", count, e)
 	}
 	// Exactly one concurrent refresh succeeds; the consumed credential cannot be replayed.
