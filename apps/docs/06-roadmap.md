@@ -5,7 +5,7 @@ Each milestone ends with something demoable. Don't start the next until the exit
 ## M0 — Foundations (week 1)
 
 - Monorepo skeleton (`apps/web`, `apps/docs`, Go services), Makefile.
-- Docker Compose: Postgres, Redis, MinIO.
+- Docker Compose: Postgres, Redis, S3-compatible storage.
 - goose migrations for the full schema; sqlc configured; `palsctl seed`.
 - CI: lint + test jobs for backend and web.
 

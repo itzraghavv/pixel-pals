@@ -94,4 +94,4 @@ Success is measured by **working software, measurable performance and clear docs
 | Scope creep toward a full Gather clone | Core surface is fixed above; anything new goes into [07](./07-feature-ideas.md) first |
 | WebRTC complexity | A/V is a stretch goal, built only after infra and unique features |
 | Realtime state lost on node restart | Positions are ephemeral by design; clients auto-rejoin with backoff |
-| Asset hosting costs | MinIO locally, small S3/R2 bucket in prod, size limits on uploads |
+| Asset hosting costs | SeaweedFS locally, small S3/R2 bucket in prod, size limits on uploads |

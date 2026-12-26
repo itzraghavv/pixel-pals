@@ -1,6 +1,20 @@
 # 05 — Infrastructure PRD
 
-**Status:** Draft
+**Status:** Implemented for local use and single-server production; not deployed yet
+
+**Implementation (2026-12-22):** see the [infrastructure runbook](../../infra/README.md).
+
+| Area | Done | Open |
+|------|------|------|
+| Local development | INF-DEV-01 to 05, with two realtime nodes behind Caddy | |
+| Containers | INF-IMG-01, 02; INF-IMG-03, 04 as a manual workflow that has not run yet | API image is slightly over 30 MB unpacked |
+| CI/CD | INF-CI-01 as manual workflows | INF-CI-02 (v0 suite is not available), INF-CI-03, automatic deploys, path filters for web, previews. Automatic CI is paused on purpose |
+| Production | INF-PROD-01 to 05 as a Compose stack and scripts, tested locally | A server, a domain, a bucket and the first deployment; INF-PROD-06, 07 |
+| Observability | Local only: INF-OBS-01, 02, 04 (rules only, no notifications); INF-OBS-03 for API → PostgreSQL | Metrics, dashboards and alerts in production, to add once there is a server; web spans |
+| Security | INF-SEC-01 to 04 | INF-SEC-05, deferred while CI is paused |
+
+The layout below was the plan. Compose lives at the repository root, apps under `apps/`, and
+ADRs in [`adr/`](./adr/).
 
 ## 1. Goals
 
@@ -45,7 +59,7 @@ Both Go services share one module so `auth`, `store` and `config` are reused; th
 
 | ID | Pri | Requirement |
 |----|-----|-------------|
-| INF-DEV-01 | P0 | `docker compose up` starts Postgres, Redis, MinIO, api, realtime, web, Caddy. LiveKit sits behind an opt-in `av` compose profile for the stretch goal. |
+| INF-DEV-01 | P0 | `docker compose up` starts Postgres, Redis, SeaweedFS, api, realtime, web, Caddy. LiveKit sits behind an opt-in `av` compose profile for the stretch goal. |
 | INF-DEV-02 | P0 | `make dev` runs Go services with live reload (`air`) and Next.js dev server against compose infra. |
 | INF-DEV-03 | P0 | `make migrate`, `make seed` (demo avatars, elements, two map templates, demo users). |
 | INF-DEV-04 | P0 | `.env.example` documents every variable; no secrets committed. |

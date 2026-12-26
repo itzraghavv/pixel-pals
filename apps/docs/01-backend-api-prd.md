@@ -30,7 +30,7 @@ internal/http/            → chi router, middleware, handlers, DTOs
 internal/service/         → business rules (auth, space, catalogue)
 internal/store/           → sqlc-generated queries + repository interfaces
 internal/auth/            → password hashing, JWT issue/verify
-internal/storage/         → S3/MinIO client for uploads
+internal/storage/         → S3 client for uploads
 internal/platform/        → logging, metrics, tracing, config
 migrations/               → goose SQL migrations
 ```

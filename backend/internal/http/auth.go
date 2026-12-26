@@ -56,12 +56,9 @@ func (s *Server) signIn(w http.ResponseWriter, r *http.Request) {
 	if !s.decode(w, r, &in) {
 		return
 	}
-	ip, _, e := net.SplitHostPort(r.RemoteAddr)
-	if e != nil {
-		ip = r.RemoteAddr
-	}
-	key := ip + "\x00" + strings.ToLower(in.Username)
-	allowed := false
+	key := clientIP(r) + "\x00" + strings.ToLower(in.Username)
+	var allowed bool
+	var e error
 	if s.RateLimit != nil {
 		allowed, e = s.RateLimit(r.Context(), key)
 		if e != nil {
@@ -129,4 +126,23 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 	}
 	s.cookie(w, "", -1)
 	s.json(w, 200, map[string]string{"message": "Logged out"})
+}
+
+// clientIP is the visitor's address. Behind Caddy every request comes from the proxy, which puts
+// the visitor in X-Forwarded-For. Only a private or loopback peer can be that proxy, so a public
+// caller cannot choose its own address. The last entry is the one the proxy itself wrote.
+func clientIP(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	peer := net.ParseIP(host)
+	if peer == nil || !peer.IsPrivate() && !peer.IsLoopback() {
+		return host
+	}
+	forwarded := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
+	if visitor := net.ParseIP(strings.TrimSpace(forwarded[len(forwarded)-1])); visitor != nil {
+		return visitor.String()
+	}
+	return host
 }

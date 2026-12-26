@@ -1,0 +1,9 @@
+.git
+**/node_modules
+**/.next
+**/.turbo
+**/.env*
+backend
+infra
+docs
+apps/docs

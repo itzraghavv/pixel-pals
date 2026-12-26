@@ -1,0 +1,46 @@
+# Local: SITE_ADDRESS=:8000 serves plain HTTP. Production: SITE_ADDRESS=pals.example.com
+# makes Caddy obtain and renew a certificate, so realtime is wss://.
+{
+	admin off
+}
+
+{$SITE_ADDRESS::8000} {
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(self), microphone=(self), geolocation=()"
+		# Next.js bootstraps with inline scripts, hence script-src 'unsafe-inline'.
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: {$ASSET_ORIGIN}; connect-src 'self' {$ASSET_ORIGIN}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		-Server
+	}
+	# Browsers ignore HSTS received over plain HTTP.
+	header Strict-Transport-Security "max-age=31536000"
+
+	handle /api/* {
+		reverse_proxy api:8080
+	}
+
+	# A room lives on one node, chosen by hashing spaceId. There are deliberately no
+	# health checks here: failing over would split a space between two nodes when the
+	# first one returns. Connections wait for their own node to restart instead.
+	handle /ws {
+		@room query spaceId=*
+		handle @room {
+			reverse_proxy realtime-a:8081 realtime-b:8081 {
+				lb_policy query spaceId
+				lb_try_duration 5s
+				lb_try_interval 250ms
+			}
+		}
+		handle {
+			respond "spaceId required" 400
+		}
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}

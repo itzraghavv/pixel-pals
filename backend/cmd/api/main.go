@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"github.com/exaring/otelpgx"
 	"github.com/itzraghavv/pixel-pals/backend/internal/auth"
 	httpapi "github.com/itzraghavv/pixel-pals/backend/internal/http"
 	"github.com/itzraghavv/pixel-pals/backend/internal/platform"
@@ -11,10 +12,12 @@ import (
 	"github.com/itzraghavv/pixel-pals/backend/internal/store"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 )
@@ -35,7 +38,23 @@ func run(log *slog.Logger) error {
 	defer stop()
 	startup, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	pool, e := pgxpool.New(startup, c.DatabaseURL)
+	stopTracing, e := platform.StartTracing(startup, "api")
+	if e != nil {
+		return e
+	}
+	defer func() {
+		flush, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		if e := stopTracing(flush); e != nil {
+			log.Warn("could not flush traces", "error", e)
+		}
+	}()
+	poolConfig, e := pgxpool.ParseConfig(c.DatabaseURL)
+	if e != nil {
+		return e
+	}
+	poolConfig.ConnConfig.Tracer = otelpgx.NewTracer(otelpgx.WithSpanNameFunc(platform.QueryName))
+	pool, e := pgxpool.NewWithConfig(startup, poolConfig)
 	if e != nil {
 		return e
 	}
@@ -76,7 +95,10 @@ func run(log *slog.Logger) error {
 	defer workerCancel()
 	workerDone := make(chan struct{})
 	go func() { defer close(workerDone); platform.DeliverEvents(workerCtx, repo, redisClient, log) }()
-	server := &http.Server{Addr: ":" + c.Port, Handler: api.Router(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second}
+	handler := otelhttp.NewHandler(api.Router(), "http", otelhttp.WithFilter(func(r *http.Request) bool {
+		return strings.HasPrefix(r.URL.Path, "/api/")
+	}))
+	server := &http.Server{Addr: ":" + c.Port, Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second}
 	result := make(chan error, 1)
 	go func() { log.Info("api listening", "port", c.Port); result <- server.ListenAndServe() }()
 	select {

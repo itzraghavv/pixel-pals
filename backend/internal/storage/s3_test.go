@@ -14,7 +14,7 @@ import (
 )
 
 func TestPresign(t *testing.T) {
-	s, e := New(platform.Config{S3Endpoint: "http://localhost:9000", S3PublicURL: "http://localhost:9000/pixel-pals", S3Bucket: "pixel-pals", S3Region: "us-east-1", S3AccessKey: "minioadmin", S3SecretKey: "minioadmin"})
+	s, e := New(platform.Config{S3Endpoint: "http://localhost:9000", S3PublicURL: "http://localhost:9000/pixel-pals", S3Bucket: "pixel-pals", S3Region: "us-east-1", S3AccessKey: "pals", S3SecretKey: "pals-local-secret"})
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -42,12 +42,12 @@ func TestPresign(t *testing.T) {
 	}
 }
 
-// Opt-in real object storage verification, also run by CI with MinIO.
-func TestMinIOUpload(t *testing.T) {
+// Opt-in real object storage verification, also run by CI.
+func TestObjectStorageUpload(t *testing.T) {
 	if os.Getenv("TEST_S3_ENDPOINT") == "" {
 		t.Skip("set TEST_S3_ENDPOINT to run real S3 upload test")
 	}
-	s, e := New(platform.Config{S3Endpoint: os.Getenv("TEST_S3_ENDPOINT"), S3PublicURL: os.Getenv("TEST_S3_ENDPOINT") + "/pixel-pals", S3Bucket: "pixel-pals", S3Region: "us-east-1", S3AccessKey: "minioadmin", S3SecretKey: "minioadmin"})
+	s, e := New(platform.Config{S3Endpoint: os.Getenv("TEST_S3_ENDPOINT"), S3PublicURL: os.Getenv("TEST_S3_ENDPOINT") + "/pixel-pals", S3Bucket: "pixel-pals", S3Region: "us-east-1", S3AccessKey: "pals", S3SecretKey: "pals-local-secret"})
 	if e != nil {
 		t.Fatal(e)
 	}

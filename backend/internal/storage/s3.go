@@ -21,6 +21,13 @@ func New(c platform.Config) (*S3, error) {
 	if c.S3Bucket == "" {
 		return nil, nil
 	}
+	client, e := newClient(c)
+	if e != nil {
+		return nil, e
+	}
+	return &S3{s3.NewPresignClient(client), c.S3Bucket, strings.TrimRight(c.S3PublicURL, "/")}, nil
+}
+func newClient(c platform.Config) (*s3.Client, error) {
 	for _, raw := range []string{c.S3Endpoint, c.S3PublicURL} {
 		u, e := url.Parse(raw)
 		if e != nil || u.Host == "" || u.Scheme != "http" && u.Scheme != "https" {
@@ -31,12 +38,11 @@ func New(c platform.Config) (*S3, error) {
 		return nil, service.Fail(500, "INVALID_STORAGE_CONFIG", "S3 credentials are required")
 	}
 	cfg := aws.Config{Region: c.S3Region, Credentials: credentials.NewStaticCredentialsProvider(c.S3AccessKey, c.S3SecretKey, "")}
-	client := s3.NewFromConfig(cfg, func(o *s3.Options) {
+	return s3.NewFromConfig(cfg, func(o *s3.Options) {
 		o.BaseEndpoint = aws.String(c.S3Endpoint)
 		o.UsePathStyle = true
 		o.RequestChecksumCalculation = aws.RequestChecksumCalculationWhenRequired
-	})
-	return &S3{s3.NewPresignClient(client), c.S3Bucket, strings.TrimRight(c.S3PublicURL, "/")}, nil
+	}), nil
 }
 func (s *S3) Sign(ctx context.Context, contentType string, size int64) (any, error) {
 	if size < 1 || size > 2<<20 || contentType != "image/png" && contentType != "image/webp" {

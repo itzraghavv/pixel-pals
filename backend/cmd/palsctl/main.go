@@ -5,7 +5,9 @@ import (
 	"database/sql"
 	"fmt"
 	"github.com/itzraghavv/pixel-pals/backend/internal/auth"
+	"github.com/itzraghavv/pixel-pals/backend/internal/platform"
 	"github.com/itzraghavv/pixel-pals/backend/internal/service"
+	"github.com/itzraghavv/pixel-pals/backend/internal/storage"
 	"github.com/itzraghavv/pixel-pals/backend/internal/store"
 	"github.com/itzraghavv/pixel-pals/backend/internal/store/db"
 	"github.com/itzraghavv/pixel-pals/backend/migrations"
@@ -24,7 +26,12 @@ func main() {
 }
 func run() error {
 	if len(os.Args) < 2 {
-		return fmt.Errorf("usage: palsctl migrate|seed|promote-admin <username>")
+		return fmt.Errorf("usage: palsctl migrate|seed|promote-admin <username>|init-storage")
+	}
+	if os.Args[1] == "init-storage" {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		return storage.Init(ctx, platform.LoadStorage())
 	}
 	dsn := os.Getenv("DATABASE_URL")
 	if dsn == "" {

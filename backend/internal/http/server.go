@@ -17,6 +17,7 @@ import (
 	"github.com/itzraghavv/pixel-pals/backend/internal/auth"
 	"github.com/itzraghavv/pixel-pals/backend/internal/platform"
 	"github.com/itzraghavv/pixel-pals/backend/internal/service"
+	"go.opentelemetry.io/otel/trace"
 )
 
 type identityKey struct{}
@@ -209,6 +210,15 @@ func (s *Server) observe(next http.Handler) http.Handler {
 		w.Header().Set("X-Request-ID", middleware.GetReqID(r.Context()))
 		ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
 		next.ServeHTTP(ww, r)
-		s.Logger.Info("http request", "request_id", middleware.GetReqID(r.Context()), "user_id", log.UserID, "method", r.Method, "route", chi.RouteContext(r.Context()).RoutePattern(), "status", ww.Status(), "latency_ms", time.Since(start).Milliseconds())
+		route := chi.RouteContext(r.Context())
+		fields := []any{"request_id", middleware.GetReqID(r.Context()), "user_id", log.UserID, "method", r.Method, "route", route.RoutePattern(), "status", ww.Status(), "latency_ms", time.Since(start).Milliseconds()}
+		if strings.HasPrefix(route.RoutePattern(), "/api/v1/space/{id}") {
+			fields = append(fields, "space_id", route.URLParam("id"))
+		}
+		if span := trace.SpanFromContext(r.Context()); span.SpanContext().IsValid() {
+			span.SetName(r.Method + " " + route.RoutePattern())
+			fields = append(fields, "trace_id", span.SpanContext().TraceID().String())
+		}
+		s.Logger.Info("http request", fields...)
 	})
 }
