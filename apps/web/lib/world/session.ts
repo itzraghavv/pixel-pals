@@ -39,6 +39,7 @@ export type RoomState = {
   chatVisible: boolean;
   notice: string | null;
   focus: FocusTimer | null;
+  recording: boolean;
 };
 
 export type WorldEvents = {
@@ -75,6 +76,7 @@ export class WorldSession {
     chatVisible: false,
     notice: null,
     focus: null,
+    recording: false,
   }));
   space: Space;
 
@@ -220,6 +222,7 @@ export class WorldSession {
           notice: null,
           // A running timer is sent right after this.
           focus: null,
+          recording: false,
         });
         this.events.emit("reset", undefined);
         void this.loadHistory();
@@ -261,6 +264,9 @@ export class WorldSession {
         if (!state.chatVisible && message.payload.userId !== state.selfId) {
           this.store.setState({ unread: state.unread + 1 });
         }
+        break;
+      case "recording":
+        this.store.setState({ recording: message.payload.enabled });
         break;
       case "focus":
         this.store.setState({

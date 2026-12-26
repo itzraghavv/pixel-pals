@@ -71,12 +71,19 @@ func (s *Server) getSpace(w http.ResponseWriter, r *http.Request) {
 	if space.CreatorID == user(r).Subject {
 		role = "owner"
 	}
-	s.json(w, 200, map[string]any{"id": space.ID, "name": space.Name, "role": role, "dimensions": service.Dim(space.Width, space.Height), "elements": out, "areas": areas})
+	s.json(w, 200, map[string]any{"id": space.ID, "name": space.Name, "role": role, "replayEnabled": space.ReplayEnabled, "dimensions": service.Dim(space.Width, space.Height), "elements": out, "areas": areas})
 }
 func (s *Server) deleteSpace(w http.ResponseWriter, r *http.Request) {
-	if e := s.Service.DeleteSpace(r.Context(), chi.URLParam(r, "id"), user(r).Subject); e != nil {
+	id := chi.URLParam(r, "id")
+	if e := s.Service.DeleteSpace(r.Context(), id, user(r).Subject); e != nil {
 		s.fail(w, e)
 		return
+	}
+	if s.Replay != nil {
+		// The space is gone either way, and nobody can read a leftover recording. It expires in a day.
+		if e := s.Replay.Delete(r.Context(), id); e != nil {
+			s.Logger.Warn("could not erase a deleted space's recording", "space_id", id, "error", e)
+		}
 	}
 	s.json(w, 200, map[string]string{"message": "Space deleted"})
 }

@@ -596,7 +596,7 @@ func (q *Queries) GetPlacement(ctx context.Context, id string) (SpaceElement, er
 }
 
 const getSpace = `-- name: GetSpace :one
-SELECT id, name, width, height, thumbnail_url, creator_id, created_at FROM spaces WHERE id=$1
+SELECT id, name, width, height, thumbnail_url, creator_id, created_at, replay_enabled FROM spaces WHERE id=$1
 `
 
 func (q *Queries) GetSpace(ctx context.Context, id string) (Space, error) {
@@ -610,6 +610,7 @@ func (q *Queries) GetSpace(ctx context.Context, id string) (Space, error) {
 		&i.ThumbnailUrl,
 		&i.CreatorID,
 		&i.CreatedAt,
+		&i.ReplayEnabled,
 	)
 	return i, err
 }
@@ -871,7 +872,7 @@ func (q *Queries) ListMaps(ctx context.Context) ([]Map, error) {
 }
 
 const listSharedSpaces = `-- name: ListSharedSpaces :many
-SELECT s.id, s.name, s.width, s.height, s.thumbnail_url, s.creator_id, s.created_at FROM spaces s JOIN space_members m ON m.space_id=s.id WHERE m.user_id=$1 AND s.creator_id<>$1 ORDER BY s.id
+SELECT s.id, s.name, s.width, s.height, s.thumbnail_url, s.creator_id, s.created_at, s.replay_enabled FROM spaces s JOIN space_members m ON m.space_id=s.id WHERE m.user_id=$1 AND s.creator_id<>$1 ORDER BY s.id
 `
 
 func (q *Queries) ListSharedSpaces(ctx context.Context, userID string) ([]Space, error) {
@@ -891,6 +892,7 @@ func (q *Queries) ListSharedSpaces(ctx context.Context, userID string) ([]Space,
 			&i.ThumbnailUrl,
 			&i.CreatorID,
 			&i.CreatedAt,
+			&i.ReplayEnabled,
 		); err != nil {
 			return nil, err
 		}
@@ -903,7 +905,7 @@ func (q *Queries) ListSharedSpaces(ctx context.Context, userID string) ([]Space,
 }
 
 const listSpaces = `-- name: ListSpaces :many
-SELECT id, name, width, height, thumbnail_url, creator_id, created_at FROM spaces WHERE creator_id=$1 ORDER BY id
+SELECT id, name, width, height, thumbnail_url, creator_id, created_at, replay_enabled FROM spaces WHERE creator_id=$1 ORDER BY id
 `
 
 func (q *Queries) ListSpaces(ctx context.Context, creatorID string) ([]Space, error) {
@@ -923,6 +925,7 @@ func (q *Queries) ListSpaces(ctx context.Context, creatorID string) ([]Space, er
 			&i.ThumbnailUrl,
 			&i.CreatorID,
 			&i.CreatedAt,
+			&i.ReplayEnabled,
 		); err != nil {
 			return nil, err
 		}
@@ -935,7 +938,7 @@ func (q *Queries) ListSpaces(ctx context.Context, creatorID string) ([]Space, er
 }
 
 const lockSpace = `-- name: LockSpace :one
-SELECT id, name, width, height, thumbnail_url, creator_id, created_at FROM spaces WHERE id=$1 FOR UPDATE
+SELECT id, name, width, height, thumbnail_url, creator_id, created_at, replay_enabled FROM spaces WHERE id=$1 FOR UPDATE
 `
 
 func (q *Queries) LockSpace(ctx context.Context, id string) (Space, error) {
@@ -949,6 +952,7 @@ func (q *Queries) LockSpace(ctx context.Context, id string) (Space, error) {
 		&i.ThumbnailUrl,
 		&i.CreatorID,
 		&i.CreatedAt,
+		&i.ReplayEnabled,
 	)
 	return i, err
 }
@@ -1006,6 +1010,20 @@ type SetAvatarParams struct {
 
 func (q *Queries) SetAvatar(ctx context.Context, arg SetAvatarParams) error {
 	_, err := q.db.Exec(ctx, setAvatar, arg.ID, arg.AvatarID)
+	return err
+}
+
+const setSpaceReplay = `-- name: SetSpaceReplay :exec
+UPDATE spaces SET replay_enabled=$2 WHERE id=$1
+`
+
+type SetSpaceReplayParams struct {
+	ID            string
+	ReplayEnabled bool
+}
+
+func (q *Queries) SetSpaceReplay(ctx context.Context, arg SetSpaceReplayParams) error {
+	_, err := q.db.Exec(ctx, setSpaceReplay, arg.ID, arg.ReplayEnabled)
 	return err
 }
 
