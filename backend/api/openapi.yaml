@@ -698,7 +698,8 @@ paths:
     put:
       operationId: saveLayout
       description: Owner only. Replaces every placement and private area atomically
-        and enqueues one space.updated. Placement IDs change.
+        and enqueues one space.updated. Placement IDs change. With a version that is
+        no longer current, nothing is saved and the answer is 409 LAYOUT_CHANGED.
       security:
       - bearerAuth: []
       requestBody:
@@ -713,7 +714,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Message'
+                $ref: '#/components/schemas/LayoutSaved'
         default:
           description: 'Structured error; authorization: missing token 403, invalid
             token 401, non-admin 403.'
@@ -1198,6 +1199,9 @@ components:
         callsEnabled:
           type: boolean
           description: Whether this server has voice and video set up.
+        layoutVersion:
+          type: string
+          description: Changes whenever an element or area does. Send it back when saving.
       required:
       - id
       - name
@@ -1206,6 +1210,7 @@ components:
       - role
       - areas
       - callsEnabled
+      - layoutVersion
       additionalProperties: false
     AreaTile:
       type: object
@@ -1220,6 +1225,15 @@ components:
       - x
       - y
       - areaId
+      additionalProperties: false
+    LayoutSaved:
+      type: object
+      properties:
+        message: *id001
+        version: *id001
+      required:
+      - message
+      - version
       additionalProperties: false
     LayoutInput:
       type: object
@@ -1243,6 +1257,10 @@ components:
           maxItems: 10000
           items:
             $ref: '#/components/schemas/AreaTile'
+        version:
+          type: string
+          maxLength: 64
+          description: The layoutVersion these changes were made to.
       required:
       - elements
       - areas

@@ -127,7 +127,7 @@ func TestRealtimeOutboxContract(t *testing.T) {
 	go func() { defer close(deliverDone); platform.DeliverEvents(deliverCtx, repo, redisClient, log) }()
 	defer func() { stop(); <-deliverDone }()
 	wall := service.PlacementInput{ElementID: "wall", X: &joined.Self.X, Y: &joined.Self.Y}
-	if err := svc.SaveLayout(ctx, id, owner, service.LayoutInput{Elements: []service.PlacementInput{wall}, Areas: []service.AreaTileInput{}}); err != nil {
+	if _, err := svc.SaveLayout(ctx, id, owner, service.LayoutInput{Elements: []service.PlacementInput{wall}, Areas: []service.AreaTileInput{}}); err != nil {
 		t.Fatal(err)
 	}
 	var update map[string]any

@@ -43,6 +43,7 @@ const space: Space = {
   dimensions: "6x3",
   role: "owner",
   callsEnabled: false,
+  layoutVersion: "v1",
   areas: [],
   elements: [{ id: "p", x: 3, y: 0, element }],
 };

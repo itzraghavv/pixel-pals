@@ -108,7 +108,12 @@ function PalForm({ pal }: { pal: Pal | null }) {
           onChange={(event) => setName(event.target.value)}
         />
         <ErrorNote error={save.error} />
-        {save.isSuccess && <p role="status">Saved.</p>}
+        {save.isSuccess && (
+          <p role="status">
+            Saved. If you have a space open in another tab, leave and rejoin it
+            to see your pal there.
+          </p>
+        )}
         <Button type="submit" tone="primary" disabled={save.isPending}>
           {pal ? "Save changes" : "Adopt"}
         </Button>
