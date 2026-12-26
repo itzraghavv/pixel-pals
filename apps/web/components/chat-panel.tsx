@@ -158,6 +158,9 @@ function Message({
         <span className="font-semibold wrap-anywhere">
           {isSelf ? "You" : message.username}
         </span>
+        {message.userId === "ai-host" && (
+          <span className="bg-butter px-1.5 text-sm">AI</span>
+        )}
         {scope && <span className="bg-butter px-1.5 text-sm">{scope}</span>}
         <time dateTime={message.ts} className="text-sm text-slate">
           {new Date(message.ts).toLocaleTimeString([], {

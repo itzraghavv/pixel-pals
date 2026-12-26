@@ -39,7 +39,11 @@ services:
     image: ${IMAGE_PREFIX:?}-realtime:${TAG:?}
     restart: unless-stopped
     stop_grace_period: 20s
-    environment: *backend
+    environment:
+      <<: *backend
+      AI_HOST_API_KEY: ${AI_HOST_API_KEY:-}
+      AI_HOST_MODEL: ${AI_HOST_MODEL:-}
+      AI_HOST_DAILY_LIMIT: ${AI_HOST_DAILY_LIMIT:-100}
     depends_on: { migrate: { condition: service_completed_successfully }, redis: { condition: service_healthy } }
   realtime-b: *realtime
   web:
