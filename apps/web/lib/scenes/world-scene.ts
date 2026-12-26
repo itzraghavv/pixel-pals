@@ -2,6 +2,7 @@ import type * as Phaser from "phaser";
 import { isSheetSize } from "../sheet";
 import { layoutOf } from "../editor/layout";
 import { phaseAt } from "../world/focus";
+import { drawDesks } from "./desks";
 import { parseDimensions, type Direction, type Footprint } from "../world/grid";
 import {
   NEARBY_RADIUS,
@@ -53,6 +54,7 @@ export class WorldScene extends TileScene {
     const reach = (NEARBY_RADIUS + 0.5) * TILE;
     this.ring.strokeRoundedRect(-reach, -reach, reach * 2, reach * 2, 8);
     this.ring.setVisible(false);
+    const desks = this.add.graphics().setDepth(6);
 
     const { events, store } = this.session;
     this.stopListening = [
@@ -67,6 +69,7 @@ export class WorldScene extends TileScene {
       store.subscribe((state, previous) => {
         if (state.nearby !== previous.nearby || state.focus !== previous.focus)
           this.paintLabels();
+        if (state.desks !== previous.desks) drawDesks(desks, state.desks);
         if (state.games !== previous.games) {
           this.drawTables();
           this.paintLabels();
@@ -74,6 +77,7 @@ export class WorldScene extends TileScene {
         if (state.emotes !== previous.emotes) this.paintEmotes(previous.emotes);
       }),
     ];
+    drawDesks(desks, store.getState().desks);
     this.events.once("shutdown", this.stop, this);
     this.events.once("destroy", this.stop, this);
     this.input.on("pointerup", (pointer: Phaser.Input.Pointer) => {

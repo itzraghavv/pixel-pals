@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -23,6 +24,7 @@ const (
 	pongTimeout  = 45 * time.Second
 	writeTimeout = 5 * time.Second
 	roomIdle     = 60 * time.Second
+	readLimit    = 8 << 10
 
 	focusLoadTimeout = 500 * time.Millisecond
 )
@@ -55,6 +57,8 @@ type Options struct {
 	Care CareStore
 	// Replay keeps recorded events. Spaces are not recorded without it.
 	Replay ReplayStore
+	// Desks keeps pair-coding desks. There are none without it.
+	Desks DeskStore
 	// Host answers "@host" questions with a paid model API. There is no AI host
 	// without both it and a budget.
 	Host       HostModel
@@ -195,7 +199,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		<-done
 	}()
 
-	conn.SetReadLimit(8192)
+	conn.SetReadLimit(readLimit)
 	deadline := time.Now().Add(joinTimeout)
 	_ = conn.SetReadDeadline(deadline)
 	var first inbound
@@ -239,13 +243,18 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	conn.SetPongHandler(func(string) error { return conn.SetReadDeadline(time.Now().Add(pongTimeout)) })
 	_ = conn.SetReadDeadline(time.Now().Add(pongTimeout))
 	moves, chats, actions := newBucket(20, 20), newBucket(5, 10), newBucket(5, 10)
+	edits, cursors := newBucket(30, 60), newBucket(20, 40)
+	if s.options.Desks != nil {
+		conn.SetReadLimit(deskReadLimit)
+	}
 	reactions := newBucket(2, 4)
 	for {
 		msg, ok, err := s.readMessage(conn)
 		if err != nil {
 			return
 		}
-		if !ok {
+		// Only desk documents need more than this.
+		if !ok || len(msg.Payload) > readLimit && !strings.HasPrefix(msg.Type, "desk-") {
 			continue
 		}
 		switch msg.Type {
@@ -275,6 +284,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 			if s.options.Focus != nil && json.Unmarshal(msg.Payload, &request) == nil && request.normalize() && actions.allow(time.Now()) {
 				r.call(s.ctx, func() { r.focusCommand(c, request) })
 			}
+		case "desk", "desk-update", "desk-snapshot", "desk-cursor":
+			s.deskMessage(r, c, msg, &edits, &cursors)
 		case "game":
 			var request gameRequest
 			if json.Unmarshal(msg.Payload, &request) == nil && request.valid() && actions.allow(time.Now()) {
@@ -359,6 +370,7 @@ func (s *Server) join(ctx context.Context, c *client, spaceID, token string) (*r
 					return
 				}
 				s.loadFocus(ctx, r, spaceID)
+				s.loadDesks(ctx, r, spaceID)
 				r.replay.on = space.ReplayEnabled
 			}
 			if ctx.Err() == nil {
@@ -437,6 +449,7 @@ func (s *Server) getRoom(spaceID string) *room {
 	s.bindFocus(r, spaceID)
 	s.bindPals(r)
 	s.bindReplay(r, spaceID)
+	s.bindDesks(r, spaceID)
 	s.rooms[spaceID] = r
 	s.roomWorkers.Add(1)
 	s.metrics.rooms.Inc()

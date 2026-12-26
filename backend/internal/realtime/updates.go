@@ -90,6 +90,7 @@ func (s *Server) refreshSpace(id string) error {
 				p.client.stop(closeReason{closeMissing, "Space deleted"})
 			}
 			clear(r.players)
+			r.desks.list = nil // Deleted with the space.
 			return
 		}
 		if loadErr != nil {

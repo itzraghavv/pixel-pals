@@ -12,6 +12,7 @@ import type { WorldScene } from "@/lib/scenes/world-scene";
 import { CallDock } from "./call-dock";
 import { ChatPanel } from "./chat-panel";
 import { EmoteBar } from "./emote-bar";
+import { DeskOverlay } from "./desk-overlay";
 import { FocusPanel } from "./focus-panel";
 import { Minimap } from "./minimap";
 import { GamesPanel } from "./games-panel";
@@ -161,6 +162,7 @@ export function World({ space, reload }: { space: Space; reload: () => void }) {
         <Minimap session={session} view={view} />
         {space.callsEnabled && <CallDock session={session} />}
         <EmoteBar session={session} />
+        <DeskOverlay session={session} isOwner={space.role === "owner"} />
         {status === "closed" && endReason && (
           <Ended reason={endReason} onRejoin={() => session.start()} />
         )}

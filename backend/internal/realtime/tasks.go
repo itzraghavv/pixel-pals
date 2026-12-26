@@ -37,15 +37,17 @@ func (s *Server) startTasks() *tasks {
 	return t
 }
 
-// later never blocks: a full queue drops the write and counts it.
-func (s *Server) later(task func(context.Context) error) { s.enqueue(s.tasks, task) }
+// later never blocks: a full queue drops the write, counts it and returns false.
+func (s *Server) later(task func(context.Context) error) bool { return s.enqueue(s.tasks, task) }
 
-func (s *Server) enqueue(t *tasks, task func(context.Context) error) {
+func (s *Server) enqueue(t *tasks, task func(context.Context) error) bool {
 	select {
 	case t.queue <- task:
+		return true
 	default:
 		s.metrics.tasksLost.Inc()
 		s.log.Warn("realtime background queue full")
+		return false
 	}
 }
 

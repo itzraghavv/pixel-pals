@@ -30,6 +30,7 @@ type Querier interface {
 	CreateSpaceAreas(ctx context.Context, arg CreateSpaceAreasParams) error
 	CreateUser(ctx context.Context, arg CreateUserParams) error
 	DeleteAvatar(ctx context.Context, id string) (int64, error)
+	DeleteDesk(ctx context.Context, id string) error
 	DeleteElement(ctx context.Context, id string) (int64, error)
 	DeleteEvent(ctx context.Context, id int64) error
 	DeletePlacement(ctx context.Context, id string) error
@@ -50,6 +51,7 @@ type Querier interface {
 	IsMember(ctx context.Context, arg IsMemberParams) (bool, error)
 	ListAvatars(ctx context.Context) ([]Avatar, error)
 	ListChatMessages(ctx context.Context, arg ListChatMessagesParams) ([]ListChatMessagesRow, error)
+	ListDesks(ctx context.Context, spaceID string) ([]Desk, error)
 	ListElements(ctx context.Context) ([]Element, error)
 	ListFocusDays(ctx context.Context, userID string) ([]ListFocusDaysRow, error)
 	ListMaps(ctx context.Context) ([]Map, error)
@@ -59,6 +61,7 @@ type Querier interface {
 	PendingEvents(ctx context.Context) ([]SpaceEvent, error)
 	PetPal(ctx context.Context, userID string) error
 	RevokeRefresh(ctx context.Context, tokenHash string) error
+	SaveDesk(ctx context.Context, arg SaveDeskParams) error
 	SetAvatar(ctx context.Context, arg SetAvatarParams) error
 	SetSpaceReplay(ctx context.Context, arg SetSpaceReplayParams) error
 	TrimChatMessages(ctx context.Context, spaceID string) error
