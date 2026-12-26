@@ -50,6 +50,7 @@ export function DeskEditor({
   const people = desk.users.map((id) => players[id]?.username).filter(Boolean);
   return (
     <section
+      id="desk-editor"
       aria-label="Desk editor"
       // Keys used in here must not walk the avatar away from the desk.
       onKeyDown={(event) => event.stopPropagation()}

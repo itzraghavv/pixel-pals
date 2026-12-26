@@ -202,10 +202,11 @@ function InCall({
   const { phase, mic, camera, people, notice, silenced } = useStore(call.store);
   return (
     // The right gap keeps the call clear of the Map button, and of the minimap while it is open.
+    // On a narrow screen an open desk editor needs the room, so only the buttons stay.
     <section
       ref={reserveSpace}
       aria-label="Call"
-      className="pointer-events-none absolute top-3 right-24 left-3 flex peer-data-open/map:right-40 md:peer-data-open/map:right-52 [@container(max-height:20rem)]:peer-data-open/map:right-72 flex-col items-start gap-2 *:pointer-events-auto"
+      className="pointer-events-none absolute top-3 right-24 left-3 flex peer-data-open/map:right-40 md:peer-data-open/map:right-52 [@container(max-height:20rem)]:peer-data-open/map:right-72 max-md:in-[main:has(#desk-editor)]:right-24! flex-col items-start gap-2 *:pointer-events-auto"
     >
       <div className="flex flex-wrap items-center">
         {phase === "idle" && <Button onClick={onJoin}>Join call</Button>}
@@ -237,7 +238,7 @@ function InCall({
         </p>
       )}
       {phase === "joined" && (
-        <ul className="flex max-w-full gap-2 overflow-x-auto pb-1">
+        <ul className="flex max-w-full gap-2 overflow-x-auto pb-1 max-md:in-[main:has(#desk-editor)]:hidden">
           {people.map((person) => (
             <Tile key={person.userId} person={person} session={session} />
           ))}
