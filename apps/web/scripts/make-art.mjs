@@ -284,6 +284,56 @@ function person({ skin, hair, top, legs, style }) {
   return sheet;
 }
 
+// Pet companions: one 16 x 16 sprite each, facing the viewer.
+const pals = {
+  ember(a) {
+    // A small fire fox with a flame-tipped tail.
+    a.blob(12.5, 9, 2.5, 4, INK);
+    a.blob(12.5, 9, 1.5, 3, "#ffcf56");
+    for (const x of [3, 9]) {
+      a.rect(x, 2, 3, 4, INK);
+      a.rect(x + 1, 3, 1, 3, "#ffcf56");
+    }
+    a.box(2, 4, 11, 8, "#f08040", INK);
+    a.box(4, 10, 8, 5, "#f08040", INK);
+    a.rect(5, 8, 5, 3, "#fff0d0");
+    a.rect(4, 6, 1, 2, INK);
+    a.rect(10, 6, 1, 2, INK);
+    a.rect(7, 9, 1, 1, INK);
+  },
+  pebble(a) {
+    // A turtle with a rock for a shell.
+    a.rect(2, 12, 3, 3, INK);
+    a.rect(11, 12, 3, 3, INK);
+    a.blob(8, 8, 7.5, 6, INK);
+    a.blob(8, 8, 6.5, 5, "#8a94a6");
+    a.rect(5, 4, 4, 2, "#b9c2d0");
+    a.rect(9, 6, 3, 2, "#6d7789");
+    a.box(4, 8, 8, 7, "#9fd08a", INK);
+    a.rect(6, 10, 1, 2, INK);
+    a.rect(9, 10, 1, 2, INK);
+    a.rect(7, 13, 2, 1, INK);
+  },
+  sprout(a) {
+    // A round seedling with two leaves.
+    a.blob(5, 3, 3.5, 2.2, LEAF_DARK);
+    a.blob(11, 3, 3.5, 2.2, LEAF);
+    a.rect(7, 3, 2, 4, LEAF_DARK);
+    a.blob(8, 10.5, 6.5, 5, INK);
+    a.blob(8, 10.5, 5.5, 4, "#f2e6c2");
+    a.rect(5, 9, 1, 2, INK);
+    a.rect(10, 9, 1, 2, INK);
+    a.rect(4, 11, 2, 1, "#f4776b");
+    a.rect(10, 11, 2, 1, "#f4776b");
+    a.rect(7, 12, 2, 1, INK);
+  },
+};
+for (const [name, paint] of Object.entries(pals)) {
+  const art = new Art(16, 16);
+  paint(art);
+  art.save(`pals/${name}.png`);
+}
+
 const elements = new Map();
 for (const element of seed.elements) {
   const name = element.id.replace("element-", "");

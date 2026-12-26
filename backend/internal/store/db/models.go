@@ -56,6 +56,15 @@ type MapElement struct {
 	Y         int32
 }
 
+type Pal struct {
+	UserID   string
+	Species  string
+	Name     string
+	Xp       int64
+	PettedAt pgtype.Timestamptz
+	FedAt    pgtype.Timestamptz
+}
+
 type RefreshToken struct {
 	ID        string
 	UserID    string

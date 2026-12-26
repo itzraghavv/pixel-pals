@@ -41,6 +41,20 @@ func (q *Queries) AddMember(ctx context.Context, arg AddMemberParams) error {
 	return err
 }
 
+const addPalXP = `-- name: AddPalXP :exec
+UPDATE pals SET xp=xp+$1::bigint WHERE user_id=$2
+`
+
+type AddPalXPParams struct {
+	Points int64
+	UserID string
+}
+
+func (q *Queries) AddPalXP(ctx context.Context, arg AddPalXPParams) error {
+	_, err := q.db.Exec(ctx, addPalXP, arg.Points, arg.UserID)
+	return err
+}
+
 const bulkMetadata = `-- name: BulkMetadata :many
 SELECT u.id AS user_id, COALESCE(a.image_url,'')::text AS image_url FROM users u LEFT JOIN avatars a ON a.id=u.avatar_id WHERE u.id=ANY($1::text[]) ORDER BY u.id
 `
@@ -432,6 +446,15 @@ func (q *Queries) EnqueueSpaceEvent(ctx context.Context, spaceID string) error {
 	return err
 }
 
+const feedPal = `-- name: FeedPal :exec
+UPDATE pals SET fed_at=now() WHERE user_id=$1
+`
+
+func (q *Queries) FeedPal(ctx context.Context, userID string) error {
+	_, err := q.db.Exec(ctx, feedPal, userID)
+	return err
+}
+
 const focusTotal = `-- name: FocusTotal :one
 SELECT COALESCE(SUM(seconds),0)::bigint FROM focus_days WHERE user_id=$1
 `
@@ -535,6 +558,24 @@ func (q *Queries) GetMapElements(ctx context.Context, mapID string) ([]MapElemen
 		return nil, err
 	}
 	return items, nil
+}
+
+const getPal = `-- name: GetPal :one
+SELECT user_id, species, name, xp, petted_at, fed_at FROM pals WHERE user_id=$1
+`
+
+func (q *Queries) GetPal(ctx context.Context, userID string) (Pal, error) {
+	row := q.db.QueryRow(ctx, getPal, userID)
+	var i Pal
+	err := row.Scan(
+		&i.UserID,
+		&i.Species,
+		&i.Name,
+		&i.Xp,
+		&i.PettedAt,
+		&i.FedAt,
+	)
+	return i, err
 }
 
 const getPlacement = `-- name: GetPlacement :one
@@ -936,6 +977,15 @@ func (q *Queries) PendingEvents(ctx context.Context) ([]SpaceEvent, error) {
 	return items, nil
 }
 
+const petPal = `-- name: PetPal :exec
+UPDATE pals SET petted_at=now() WHERE user_id=$1
+`
+
+func (q *Queries) PetPal(ctx context.Context, userID string) error {
+	_, err := q.db.Exec(ctx, petPal, userID)
+	return err
+}
+
 const revokeRefresh = `-- name: RevokeRefresh :exec
 UPDATE refresh_tokens SET revoked_at=now() WHERE token_hash=$1
 `
@@ -997,6 +1047,30 @@ type UpdatePasswordParams struct {
 func (q *Queries) UpdatePassword(ctx context.Context, arg UpdatePasswordParams) error {
 	_, err := q.db.Exec(ctx, updatePassword, arg.ID, arg.PasswordHash)
 	return err
+}
+
+const upsertPal = `-- name: UpsertPal :one
+INSERT INTO pals(user_id,species,name) VALUES($1,$2,$3) ON CONFLICT (user_id) DO UPDATE SET species=EXCLUDED.species, name=EXCLUDED.name RETURNING user_id, species, name, xp, petted_at, fed_at
+`
+
+type UpsertPalParams struct {
+	UserID  string
+	Species string
+	Name    string
+}
+
+func (q *Queries) UpsertPal(ctx context.Context, arg UpsertPalParams) (Pal, error) {
+	row := q.db.QueryRow(ctx, upsertPal, arg.UserID, arg.Species, arg.Name)
+	var i Pal
+	err := row.Scan(
+		&i.UserID,
+		&i.Species,
+		&i.Name,
+		&i.Xp,
+		&i.PettedAt,
+		&i.FedAt,
+	)
+	return i, err
 }
 
 const userByID = `-- name: UserByID :one

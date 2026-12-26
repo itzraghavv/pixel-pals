@@ -37,6 +37,9 @@ export function Header() {
             Catalogue
           </Link>
         )}
+        <Link href="/pal" className="underline-offset-4 hover:underline">
+          My pal
+        </Link>
         <Link
           href="/onboarding/avatar"
           className="flex min-w-0 items-center gap-2 underline-offset-4 hover:underline"

@@ -3,7 +3,11 @@
 import { useEffect, useState } from "react";
 import { useStore } from "zustand";
 import { phaseAt } from "@/lib/world/focus";
-import type { WorldSession } from "@/lib/world/session";
+import {
+  CARE_REACH,
+  type Player,
+  type WorldSession,
+} from "@/lib/world/session";
 import { AvatarImage } from "./avatar";
 
 export function PeoplePanel({
@@ -36,12 +40,13 @@ export function PeoplePanel({
       <ul>
         {people.map((person) => {
           const isSelf = person.userId === selfId;
+          const self = selfId ? players[selfId] : undefined;
           return (
             <li
               key={person.userId}
               data-user={person.username}
               data-tile={`${person.x},${person.y}`}
-              className="flex items-center gap-1 pr-3"
+              className="flex flex-wrap items-center gap-1 pr-3"
             >
               <button
                 type="button"
@@ -71,6 +76,9 @@ export function PeoplePanel({
                   Message
                 </button>
               )}
+              {person.pal && self && (
+                <PalRow session={session} owner={person} self={self} />
+              )}
             </li>
           );
         })}
@@ -78,6 +86,41 @@ export function PeoplePanel({
       {people.length === 1 && (
         <p className="px-4 py-3 text-slate">Nobody else is here right now.</p>
       )}
+    </div>
+  );
+}
+
+function PalRow({
+  session,
+  owner,
+  self,
+}: {
+  session: WorldSession;
+  owner: Player;
+  self: Player;
+}) {
+  const pal = owner.pal!;
+  const near =
+    Math.max(Math.abs(owner.x - self.x), Math.abs(owner.y - self.y)) <=
+    CARE_REACH;
+  return (
+    <div className="flex basis-full items-center gap-2 pr-1 pb-2 pl-15 text-sm">
+      <span className="min-w-0 flex-1 truncate text-slate">
+        {pal.name}, level {pal.level}, {pal.mood}
+      </span>
+      {(["pet", "feed"] as const).map((action) => (
+        <button
+          key={action}
+          type="button"
+          disabled={!near}
+          title={near ? undefined : "Walk closer first"}
+          aria-label={`${action === "pet" ? "Pet" : "Feed"} ${pal.name}`}
+          onClick={() => session.care(owner.userId, action)}
+          className="underline underline-offset-4 disabled:opacity-45"
+        >
+          {action === "pet" ? "Pet" : "Feed"}
+        </button>
+      ))}
     </div>
   );
 }

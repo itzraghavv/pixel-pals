@@ -97,6 +97,8 @@ func (s *Server) Router() http.Handler {
 		r.Group(func(r chi.Router) {
 			r.Use(s.requireUser)
 			r.Get("/me", s.me)
+			r.Get("/pal", s.pal)
+			r.Put("/pal", s.setPal)
 			r.Post("/user/metadata", s.setAvatar)
 			r.Get("/user/metadata/bulk", s.bulkMetadata)
 			r.Post("/space", s.createSpace)
