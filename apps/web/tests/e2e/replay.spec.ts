@@ -1,10 +1,11 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import {
   connection,
   createSpace,
   inviteLink,
   newPerson,
   walkOneTile,
+  test,
 } from "./helpers";
 
 test("an owner records a space and a member scrubs through it", async ({

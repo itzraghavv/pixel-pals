@@ -1,10 +1,11 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import {
   connection,
   createSpace,
   inviteLink,
   newPerson,
   person,
+  test,
 } from "./helpers";
 
 test("a reaction reaches the other person and then clears", async ({
