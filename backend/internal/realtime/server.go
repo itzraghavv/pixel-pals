@@ -250,6 +250,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 			if s.options.Focus != nil && json.Unmarshal(msg.Payload, &request) == nil && request.normalize() && actions.allow(time.Now()) {
 				r.call(s.ctx, func() { r.focusCommand(c, request) })
 			}
+		case "game":
+			var request gameRequest
+			if json.Unmarshal(msg.Payload, &request) == nil && request.valid() && actions.allow(time.Now()) {
+				r.call(s.ctx, func() { r.gameCommand(c, request) })
+			}
 		case "pal":
 			var request palRequest
 			if json.Unmarshal(msg.Payload, &request) == nil && request.valid() && actions.allow(time.Now()) {

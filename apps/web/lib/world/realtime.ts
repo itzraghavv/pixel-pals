@@ -1,4 +1,5 @@
 import type { FocusAction, FocusState } from "./focus";
+import type { GameAction, GamesState } from "./games";
 import type { Direction, Point } from "./grid";
 
 export type Presence = Point & {
@@ -37,6 +38,7 @@ export type ServerMessage =
   | { type: "proximity"; payload: { groupId: string; peers: string[] } }
   | { type: "chat"; payload: ChatMessage }
   | { type: "space-updated"; payload: Record<string, never> }
+  | { type: "games"; payload: GamesState }
   | { type: "focus"; payload: FocusState }
   | { type: "recording"; payload: { enabled: boolean } }
   | { type: "pal"; payload: { userId: string; pal: PalView } }
@@ -51,6 +53,7 @@ export type ClientMessage =
   | { type: "move"; payload: Point }
   | { type: "chat"; payload: { text: string; channel: Channel; to?: string } }
   | { type: "focus"; payload: FocusAction }
+  | { type: "game"; payload: GameAction }
   | { type: "pal"; payload: { action: PalCare; userId: string } }
   | { type: "ping"; payload: { t: number } };
 

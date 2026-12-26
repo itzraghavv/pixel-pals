@@ -2,6 +2,7 @@ import { createStore } from "zustand/vanilla";
 import type { ChatHistoryMessage, Space } from "../api/client";
 import { Emitter } from "../emitter";
 import { focusTimer, type FocusAction, type FocusTimer } from "./focus";
+import { gamesFrom, type GameAction, type Games } from "./games";
 import {
   Grid,
   parseDimensions,
@@ -39,6 +40,7 @@ export type RoomState = {
   chatVisible: boolean;
   notice: string | null;
   focus: FocusTimer | null;
+  games: Games | null;
   recording: boolean;
 };
 
@@ -76,6 +78,7 @@ export class WorldSession {
     chatVisible: false,
     notice: null,
     focus: null,
+    games: null,
     recording: false,
   }));
   space: Space;
@@ -154,6 +157,10 @@ export class WorldSession {
     return this.client.send({ type: "focus", payload: action });
   }
 
+  play(action: GameAction): boolean {
+    return this.client.send({ type: "game", payload: action });
+  }
+
   care(userId: string, action: PalCare): boolean {
     return this.client.send({ type: "pal", payload: { userId, action } });
   }
@@ -214,8 +221,9 @@ export class WorldSession {
           players,
           nearby: [],
           notice: null,
-          // A running timer is sent right after this.
+          // A running timer and any games are sent right after this.
           focus: null,
+          games: null,
           recording: false,
         });
         this.events.emit("reset", undefined);
@@ -261,6 +269,11 @@ export class WorldSession {
         break;
       case "recording":
         this.store.setState({ recording: message.payload.enabled });
+        break;
+      case "games":
+        this.store.setState({
+          games: gamesFrom(message.payload, Date.now()),
+        });
         break;
       case "focus":
         this.store.setState({
