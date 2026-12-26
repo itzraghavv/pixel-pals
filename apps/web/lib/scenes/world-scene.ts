@@ -2,7 +2,7 @@ import type * as Phaser from "phaser";
 import { isSheetSize } from "../sheet";
 import { layoutOf } from "../editor/layout";
 import { phaseAt } from "../world/focus";
-import { parseDimensions, type Direction } from "../world/grid";
+import { parseDimensions, type Direction, type Footprint } from "../world/grid";
 import {
   NEARBY_RADIUS,
   STEP_MS,
@@ -75,6 +75,19 @@ export class WorldScene extends TileScene {
     });
     this.drawSpace();
     this.reset();
+  }
+
+  /** The part of the map on screen, in tiles, for the minimap. */
+  view(): Footprint | null {
+    // The camera only exists once Phaser has booted the scene.
+    const seen = this.cameras?.main.worldView;
+    if (!seen?.width) return null;
+    return {
+      x: seen.x / TILE,
+      y: seen.y / TILE,
+      width: seen.width / TILE,
+      height: seen.height / TILE,
+    };
   }
 
   override update(time: number): void {
