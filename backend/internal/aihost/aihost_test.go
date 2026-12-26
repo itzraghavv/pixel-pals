@@ -121,3 +121,16 @@ func TestAnswerFailures(t *testing.T) {
 		}
 	}
 }
+
+// A question is budgeted as one call, so a failing API must not be asked twice.
+func TestAnswerDoesNotRetry(t *testing.T) {
+	calls := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls++
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer server.Close()
+	if _, err := New("test-key", "", option.WithBaseURL(server.URL)).Answer(context.Background(), Question{}); err == nil || calls != 1 {
+		t.Fatalf("%d calls, error %v", calls, err)
+	}
+}

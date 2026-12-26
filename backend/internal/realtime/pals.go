@@ -26,6 +26,7 @@ type companion struct {
 	countedUntil time.Time
 	focusSeconds int
 	chatAt       time.Time
+	mood         string // as the room last heard it
 }
 
 type palRequest struct {
@@ -46,10 +47,12 @@ func (r *room) palView(c *client) *pal.View {
 }
 
 func (r *room) broadcastPal(c *client) {
+	view := r.palView(c)
+	c.pal.mood = view.Mood
 	r.broadcast("", message{"pal", struct {
 		UserID string    `json:"userId"`
 		Pal    *pal.View `json:"pal"`
-	}{c.UserID, r.palView(c)}})
+	}{c.UserID, view}})
 }
 
 // earn adds experience and tells the room when it changes what people see.
@@ -62,7 +65,12 @@ func (r *room) earn(c *client, points int) {
 	if r.saveXP != nil {
 		r.saveXP(c.UserID, points)
 	}
-	if pal.Level(c.pal.Xp) != before {
+	if pal.Level(c.pal.Xp) == before {
+		return
+	}
+	select {
+	case <-c.stopped: // They are being removed, so nobody will see the new level here.
+	default:
 		r.broadcastPal(c)
 	}
 }
@@ -82,17 +90,46 @@ func (r *room) earnFocus(userID string, seconds int) {
 func (r *room) earnChat(c *client) {
 	if c.pal != nil && r.now().Sub(c.pal.chatAt) >= chatXPEvery {
 		c.pal.chatAt = r.now()
-		r.earn(c, 1)
+		if r.claimChat == nil {
+			r.earn(c, 1)
+			return
+		}
+		// Joining again starts with an empty chatAt, so the lasting limit is checked elsewhere.
+		r.claimChat(c.UserID, func() { r.earn(c, 1) })
 	}
 }
 
-// tickPals awards time spent in the space.
+// startPal begins counting time. A session that replaces another carries on where it was.
+func (r *room) startPal(c *client, replaced *client) {
+	if c.pal == nil {
+		return
+	}
+	c.pal.countedUntil = r.now()
+	c.pal.mood = r.palView(c).Mood
+	if replaced != nil && replaced.pal != nil {
+		r.settlePal(replaced)
+		old := replaced.pal
+		c.pal.countedUntil, c.pal.focusSeconds, c.pal.chatAt = old.countedUntil, old.focusSeconds, old.chatAt
+		c.pal.Xp = max(c.pal.Xp, old.Xp) // The newest points may not be saved yet.
+	}
+}
+
+// settlePal awards the whole minutes spent in the space since the last time.
+func (r *room) settlePal(c *client) {
+	if companion := c.pal; companion != nil {
+		minutes := int(r.now().Sub(companion.countedUntil) / timeXPEvery)
+		companion.countedUntil = companion.countedUntil.Add(time.Duration(minutes) * timeXPEvery)
+		r.earn(c, minutes)
+	}
+}
+
+// tickPals awards time and tells the room about moods that have faded.
 func (r *room) tickPals() {
 	for _, player := range r.players {
-		if companion := player.client.pal; companion != nil {
-			minutes := int(r.now().Sub(companion.countedUntil) / timeXPEvery)
-			companion.countedUntil = companion.countedUntil.Add(time.Duration(minutes) * timeXPEvery)
-			r.earn(player.client, minutes)
+		c := player.client
+		r.settlePal(c)
+		if c.pal != nil && r.palView(c).Mood != c.pal.mood {
+			r.broadcastPal(c)
 		}
 	}
 }

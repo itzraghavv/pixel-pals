@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { useMe } from "@/components/auth-gate";
 import { AvatarImage } from "@/components/avatar";
-import { Button, ErrorNote, Loading, Panel } from "@/components/ui";
+import { Button, ButtonLink, ErrorNote, Loading, Panel } from "@/components/ui";
 import { api } from "@/lib/api/client";
 import { safeNext } from "@/lib/session";
 
@@ -46,12 +46,18 @@ function AvatarPicker() {
             error={avatars.error}
             onRetry={() => void avatars.refetch()}
           />
-          {avatars.data?.length === 0 && (
-            <p>
-              There are no avatars yet. An administrator can add them to the
-              catalogue.
-            </p>
-          )}
+          {avatars.data?.length === 0 &&
+            (me?.role === "admin" ? (
+              <div className="grid justify-items-start gap-3">
+                <p>There are no avatars yet. Add the first one.</p>
+                <ButtonLink href="/admin">Open the catalogue</ButtonLink>
+              </div>
+            ) : (
+              <p>
+                There are no avatars yet. An administrator can add them to the
+                catalogue.
+              </p>
+            ))}
           <fieldset className="grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-3">
             <legend className="sr-only">Avatar</legend>
             {avatars.data?.map((avatar) => (

@@ -30,7 +30,7 @@ go run ./cmd/api
 
 Environment files are examples; Go does not automatically load them. Set `S3_*` variables to enable uploads when running directly. The same Make targets are available as `make migrate`, `make seed`, `make api`, `make realtime`, `make generate` and `make test`.
 
-Seed creates `demo-admin`, `demo-user`, an avatar, a blocking element, and two templates. Re-running seed preserves existing data/passwords. Seed asset URLs are placeholders; replace them with hosted pixel art. To promote an existing user: `go run ./cmd/palsctl promote-admin <username>`, then sign in again for a new role claim. Admin sign-up is off by default and can only be enabled with both `APP_ENV=development` and `ALLOW_ADMIN_SIGNUP=true`.
+Seed creates `demo-admin`, `demo-user` and the catalogue in [seed.json](cmd/palsctl/seed.json): avatars, elements and map templates. Re-running seed preserves existing data/passwords. The pictures are served by the web app, which draws them with `apps/web/scripts/make-art.mjs`, so their addresses are relative. To promote an existing user: `go run ./cmd/palsctl promote-admin <username>`, then sign in again for a new role claim. Admin sign-up is off by default and can only be enabled with both `APP_ENV=development` and `ALLOW_ADMIN_SIGNUP=true`.
 
 ## API and compatibility
 
@@ -46,7 +46,7 @@ Access JWTs expire after 15 minutes. Refresh credentials are random, hashed in P
 
 Argon2id uses 64 MiB, two iterations and one lane. The legacy verifier assumes Node `scrypt(password, saltString, 64)` defaults (`N=16384,r=8,p=1`) with `salt.hexDigest` storage; the old TypeScript implementation was not supplied for direct verification. UUIDv7 strings identify new records; database text IDs also accept existing CUIDs.
 
-Sign-in limits are shared in Redis: 10 attempts/minute per socket-peer IP + case-insensitive username. Redis failures fail sign-in closed. Forwarded IP headers are intentionally not trusted; configure a trusted-proxy boundary before using forwarded addresses in production. Unit tests use an in-process limiter. Requests are capped at 1 MiB. Dimensions and footprints are limited to 1,000 tiles per axis.
+Sign-in limits are shared in Redis: 10 attempts/minute per visitor IP + case-insensitive username. Redis failures fail sign-in closed. Behind a proxy the visitor is the last `X-Forwarded-For` entry, which is trusted only when the connection comes from a private or loopback address, as Caddy's does. Unit tests use an in-process limiter. Requests are capped at 1 MiB. Dimensions and footprints are limited to 1,000 tiles per axis.
 
 Invites expire after seven days, are stored hashed and may be shared with multiple members. Acceptance is idempotent. Owner status remains authoritative on `spaces.creator_id`. Element changes and space deletion enqueue durable invalidations in the same transaction. A worker publishes `{"type":"space.updated","spaceId":"...","eventId":123}` on Redis channel `space.updated`, then acknowledges the outbox entry. Delivery is at least once; subscribers must reload idempotently. Pub/Sub only reaches online subscribers, so reconnecting rooms must load current state from PostgreSQL.
 
@@ -75,9 +75,9 @@ Send `{"type":"chat","payload":{"text":"hi","channel":"space"}}`. `channel` defa
 | `nearby` | The sender and their current proximity group | No |
 | `direct` (requires `to`, a user ID) | The sender and that user, if they are in the room | No |
 
-Recipients, including the sender, get `chat` with `id`, `channel`, `userId`, `username`, `text`, `ts`, and `to` for direct messages. A direct message to someone who is not in the room returns a non-fatal `error` with code `recipient-unavailable`. Text is limited to 500 characters after trimming and removing control and bidirectional override characters. It is not HTML-escaped, so clients must render it as plain text.
+Recipients, including the sender, get `chat` with `id`, `channel`, `userId`, `username`, `text`, `ts`, and `to` for direct messages. A direct message to someone who is not in the room returns a non-fatal `error` with code `recipient-unavailable`. Text is limited to 500 characters after trimming, turning tabs into spaces, and removing control and bidirectional override characters. It is not HTML-escaped, so clients must render it as plain text.
 
-Load history with `GET /api/v1/space/{id}/messages?limit=50&before=<message-id>`. Pages are ordered oldest first; pass the first `id` as `before` while `hasMore` is true. History is written asynchronously, so a message can appear live slightly before it appears in history; merge the two by `id`. If PostgreSQL falls behind or fails, live delivery continues and `realtime_chat_history_lost_total` counts the unsaved messages. Shutdown allows up to five seconds to save queued messages.
+Load history with `GET /api/v1/space/{id}/messages?limit=50&before=<message-id>`. Pages are ordered oldest first; pass the first `id` as `before` while `hasMore` is true. History is written asynchronously, so a message can appear live slightly before it appears in history; merge the two by `id`. If PostgreSQL falls behind or fails, live delivery continues and `realtime_chat_history_lost_total` counts the unsaved messages. One space can hold at most a quarter of the queue, so a busy space loses only its own history. Shutdown allows up to five seconds to save queued messages.
 
 Private areas are tile tags scoped to a space. Tag tiles directly in PostgreSQL until the editor is available. Write the change and its outbox invalidation together, using the target space ID and in-bounds tile coordinates.
 
@@ -94,11 +94,11 @@ COMMIT;
 
 The [Caddyfile](../infra/caddy/Caddyfile) implements this for local and production stacks. Use a stable upstream pool and hash `spaceId` from the WebSocket URL. Realtime validates the query value against the join payload. Keep one authoritative room per space by draining or reconnecting affected sockets when changing the upstream pool. Redis carries layout invalidations between nodes. [Caddy load-balancing documentation](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#load-balancing)
 
-Focus rooms ([PRD 08](../apps/docs/08-focus-rooms-prd.md)) keep the shared timer and weekly leaderboard in Redis and daily totals in PostgreSQL. Pet companions ([PRD 09](../apps/docs/09-pals-prd.md)) live in the `pals` table, with care cooldowns in Redis. Opt-in space replay ([PRD 10](../apps/docs/10-space-replay-prd.md)) is a Redis stream per space, kept for 24 hours.
+Focus rooms ([PRD 08](../apps/docs/08-focus-rooms-prd.md)) keep the shared timer and weekly leaderboard in Redis and daily totals in PostgreSQL. Pet companions ([PRD 09](../apps/docs/09-pals-prd.md)) live in the `pals` table, with care and chat cooldowns in Redis. Opt-in space replay ([PRD 10](../apps/docs/10-space-replay-prd.md)) is a Redis stream per space, kept for 24 hours. Records that could not be saved are counted in `realtime_background_writes_lost_total`, which raises the `BackgroundWritesLost` alert.
 
 ### AI room host
 
-The AI host ([PRD 16](../apps/docs/16-ai-host-prd.md)) is off unless `AI_HOST_API_KEY` is set on the realtime service. **Setting it spends money on the Claude API**, and lets recent messages to everyone be sent to Anthropic when someone asks `@host` a question. `AI_HOST_DAILY_LIMIT` (default 100) caps model calls per UTC day across all nodes; 0 stops calls while leaving the greeting on. `AI_HOST_MODEL` defaults to `claude-opus-5-6`. It has only been tested against a fake API.
+The AI host ([PRD 16](../apps/docs/16-ai-host-prd.md)) is off unless `AI_HOST_API_KEY` is set on the realtime service. **Setting it spends money on the Claude API**, and lets messages to everyone from the last 24 hours be sent to Anthropic when someone asks `@host` a question. `AI_HOST_DAILY_LIMIT` (default 100) caps model calls per UTC day across all nodes, and one person gets at most 20; 0 stops calls while leaving the greeting on. `AI_HOST_MODEL` defaults to `claude-opus-5-6`. It has only been tested against a fake API.
 
 Realtime `/metrics` exposes active connections, active room actors, message counters by direction, and a histogram for encoding and queuing broadcasts. Keep it on private routing. A graceful restart sends `error` with code `server-restart` and closes sockets with 1012 so clients can reconnect.
 

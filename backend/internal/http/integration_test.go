@@ -221,7 +221,7 @@ func TestAPIContract(t *testing.T) {
 	}
 	// Only the newest 200 messages survive, and pages walk back without gaps.
 	for i := range 205 {
-		if e := s.Service.Repo.CreateChatMessage(context.Background(), db.CreateChatMessageParams{ID: fmt.Sprintf("m%03d", i), SpaceID: spaceID, UserID: ownerID, Body: "hello", CreatedAt: pgtype.Timestamptz{Time: time.Now(), Valid: true}}); e != nil {
+		if e := s.Service.Repo.CreateChatMessages(context.Background(), db.CreateChatMessagesParams{Ids: []string{fmt.Sprintf("m%03d", i)}, SpaceID: spaceID, UserIds: []string{ownerID}, Bodies: []string{"hello"}, CreatedAts: []pgtype.Timestamptz{{Time: time.Now(), Valid: true}}}); e != nil {
 			t.Fatal(e)
 		}
 	}
@@ -275,7 +275,15 @@ func TestAPIContract(t *testing.T) {
 		t.Fatal("deleting an element changed a space", saved)
 	}
 	fresh, _ := request("POST", "/api/v1/space", `{"name":"Fresh","dimensions":"10x10"}`, owner, 200)
-	request("PUT", "/api/v1/space/"+fresh["spaceId"].(string)+"/layout", layout, owner, 400)
+	refused, _ := request("PUT", "/api/v1/space/"+fresh["spaceId"].(string)+"/layout", layout, owner, 400)
+	if message := refused["error"].(map[string]any)["message"].(string); !strings.Contains(message, "2 by 2 element in column 1, row 1") {
+		t.Fatal("refusal does not locate the deleted element", message)
+	}
+	extra := strings.Replace(layout, `],"areas"`, fmt.Sprintf(`,{"elementId":%q,"x":4,"y":5}],"areas"`, elementID), 1)
+	refused, _ = request("PUT", path+"/layout", extra, owner, 400)
+	if message := refused["error"].(map[string]any)["message"].(string); !strings.Contains(message, "column 5, row 6") {
+		t.Fatal("a deleted element gained a copy", message)
+	}
 	copied, _ := request("POST", "/api/v1/space", fmt.Sprintf(`{"name":"Copy","mapId":%q}`, mapID), owner, 200)
 	if copied, _ = request("GET", "/api/v1/space/"+copied["spaceId"].(string), "", owner, 200); len(copied["elements"].([]any)) != 1 {
 		t.Fatal("deleting an element broke a map", copied)
