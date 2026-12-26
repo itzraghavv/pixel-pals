@@ -1,6 +1,10 @@
 package realtime
 
 import (
+	"context"
+	"encoding/json"
+	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -103,4 +107,64 @@ func TestRestoreFocusIgnoresExpiredTimers(t *testing.T) {
 	if f.focus.timer != nil {
 		t.Fatal("restored an expired timer")
 	}
+}
+
+// timerStore keeps timers in memory, like Redis does between restarts.
+type timerStore struct {
+	mu    sync.Mutex
+	timer *activity.FocusTimer
+	down  bool
+}
+
+func (s *timerStore) Timer(context.Context, string) (*activity.FocusTimer, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.down {
+		return nil, errors.New("redis down")
+	}
+	return s.timer, nil
+}
+
+func (s *timerStore) SetTimer(_ context.Context, _ string, timer *activity.FocusTimer) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.timer = timer
+	return nil
+}
+
+func (s *timerStore) AddScore(context.Context, string, string, time.Time, int) error { return nil }
+
+func (s *timerStore) setDown(down bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.down = down
+}
+
+func TestFocusTimerSurvivesRestart(t *testing.T) {
+	store := &timerStore{}
+	options := Options{AllowOverlap: true, Compat: true, Focus: store}
+	first, url, tokens := startWithOptions(t, fixtureRepo{}, options)
+	a, _ := joinSocket(t, url, issue(t, tokens, "a"))
+	send(t, a, "focus", focusRequest{Action: "start", FocusMinutes: 30, BreakMinutes: 10})
+	read(t, a, "focus")
+	first.Shutdown()
+
+	running := func(raw json.RawMessage) {
+		t.Helper()
+		var state focusState
+		if err := json.Unmarshal(raw, &state); err != nil || !state.Running || state.FocusSeconds != 1800 || len(state.Participants) != 1 {
+			t.Fatalf("restored %+v (%v)", state, err)
+		}
+	}
+	_, url, tokens = startWithOptions(t, fixtureRepo{}, options)
+	a, _ = joinSocket(t, url, issue(t, tokens, "a"))
+	running(read(t, a, "focus"))
+
+	// Redis fails while a third server opens the room. Starting a timer must not replace the old one.
+	store.setDown(true)
+	_, url, tokens = startWithOptions(t, fixtureRepo{}, options)
+	a, _ = joinSocket(t, url, issue(t, tokens, "a"))
+	store.setDown(false)
+	send(t, a, "focus", focusRequest{Action: "start"})
+	running(read(t, a, "focus"))
 }

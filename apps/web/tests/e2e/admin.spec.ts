@@ -104,9 +104,23 @@ test("an administrator deletes an avatar and an element", async ({
   await page.getByRole("button", { name: "Keep avatar" }).click();
   await expect(avatar).toBeVisible();
   await avatar.getByRole("button", { name: `Delete ${name}` }).click();
-  await page
-    .getByRole("button", { name: "Delete avatar", exact: true })
-    .click();
+  // While the delete runs, the dialog cannot be dismissed as if it were cancelled.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/v1/admin/avatar/*", async (route) => {
+    await held;
+    await route.continue();
+  });
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name })).toBeVisible();
+  await dialog.getByRole("button", { name: "Delete avatar" }).click();
+  await expect(
+    dialog.getByRole("button", { name: "Keep avatar" }),
+  ).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeVisible();
+  release();
   await expect(avatar).toHaveCount(0);
 
   // They keep it, but it can no longer be chosen.
@@ -134,6 +148,10 @@ test("an administrator deletes an avatar and an element", async ({
     .filter({ hasText: `Element, ${width} by 1 tiles` });
   await expect(element).toBeVisible();
   await element.getByRole("button", { name: /^Delete/ }).click();
+  await expect(page.getByRole("dialog").locator("img")).toHaveAttribute(
+    "src",
+    (await element.locator("img").first().getAttribute("src"))!,
+  );
   await page
     .getByRole("button", { name: "Delete element", exact: true })
     .click();

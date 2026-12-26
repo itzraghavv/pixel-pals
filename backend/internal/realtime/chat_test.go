@@ -3,10 +3,13 @@ package realtime
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/itzraghavv/pixel-pals/backend/internal/store/db"
+	"github.com/prometheus/client_golang/prometheus/testutil"
 )
 
 func TestChatNormalize(t *testing.T) {
@@ -16,6 +19,7 @@ func TestChatNormalize(t *testing.T) {
 		ok   bool
 	}{
 		{chatRequest{Text: " a\x00b\u202e\nc "}, "ab\nc", true},
+		{chatRequest{Text: "10\t20"}, "10 20", true},
 		{chatRequest{Text: "<script>&"}, "<script>&", true},
 		{chatRequest{Text: strings.Repeat("é", 500)}, strings.Repeat("é", 500), true},
 		{chatRequest{Text: strings.Repeat("x", 501)}, "", false},
@@ -82,10 +86,12 @@ type slowChatRepo struct {
 	saved   chan string
 }
 
-func (r slowChatRepo) CreateChatMessage(ctx context.Context, p db.CreateChatMessageParams) error {
+func (r slowChatRepo) CreateChatMessages(ctx context.Context, p db.CreateChatMessagesParams) error {
 	select {
 	case <-r.release:
-		r.saved <- p.ID
+		for _, id := range p.Ids {
+			r.saved <- id
+		}
 		return nil
 	case <-ctx.Done():
 		return ctx.Err()
@@ -117,5 +123,49 @@ func TestChatHistoryDrainsOnShutdown(t *testing.T) {
 		default:
 			t.Fatal("queued message lost on shutdown")
 		}
+	}
+}
+
+// With the database stalled, a busy space must lose only its own history, never
+// block, and have every lost message counted.
+func TestBusySpaceKeepsOtherHistory(t *testing.T) {
+	repo := slowChatRepo{release: make(chan struct{}), saved: make(chan string, chatQueueSize+maxChatBatch)}
+	s, _, _ := startWithRepo(t, repo)
+	const sent = chatQueueSize * 2
+	for range sent {
+		s.queueChat(chatRecord{spaceID: "busy", chatMessage: chatMessage{ID: "busy"}})
+	}
+	s.queueChat(chatRecord{spaceID: "quiet", chatMessage: chatMessage{ID: "quiet"}})
+	close(repo.release)
+	s.Shutdown()
+	close(repo.saved)
+	var saved []string
+	for id := range repo.saved {
+		saved = append(saved, id)
+	}
+	if !slices.Contains(saved, "quiet") {
+		t.Fatal("a busy space cost another space its history")
+	}
+	if lost := int(testutil.ToFloat64(s.metrics.chatLost)); lost == 0 || lost+len(saved) != sent+1 {
+		t.Fatalf("saved %d and counted %d lost of %d", len(saved), lost, sent+1)
+	}
+}
+
+type brokenChatRepo struct{ fixtureRepo }
+
+func (brokenChatRepo) CreateChatMessages(context.Context, db.CreateChatMessagesParams) error {
+	return errors.New("database down")
+}
+
+func TestFailedChatWritesAreCounted(t *testing.T) {
+	s, url, tokens := startWithRepo(t, brokenChatRepo{})
+	c, _ := joinSocket(t, url, issue(t, tokens, "a"))
+	for range 3 {
+		send(t, c, "chat", map[string]string{"text": "hello"})
+		read(t, c, "chat") // Live delivery continues.
+	}
+	s.Shutdown()
+	if lost := testutil.ToFloat64(s.metrics.chatLost); lost != 3 {
+		t.Fatalf("lost = %v, want 3", lost)
 	}
 }
