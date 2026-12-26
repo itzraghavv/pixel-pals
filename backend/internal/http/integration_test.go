@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/itzraghavv/pixel-pals/backend/internal/auth"
+	"github.com/itzraghavv/pixel-pals/backend/internal/av"
 	"github.com/itzraghavv/pixel-pals/backend/internal/service"
 	"github.com/itzraghavv/pixel-pals/backend/internal/store"
 	"github.com/itzraghavv/pixel-pals/backend/internal/store/db"
@@ -176,6 +177,14 @@ func TestAPIContract(t *testing.T) {
 	if space["dimensions"] != "10x10" || len(space["elements"].([]any)) != 1 {
 		t.Fatal(space)
 	}
+	if space["callsEnabled"] != false {
+		t.Fatal("calls offered without a LiveKit server")
+	}
+	s.AV = &av.Config{URL: "/livekit", Key: "k", Secret: strings.Repeat("s", 32)}
+	if space, _ = request("GET", path, "", owner, 200); space["callsEnabled"] != true {
+		t.Fatal("calls not offered with a LiveKit server")
+	}
+	s.AV = nil
 	request("GET", path, "", stranger, 403)
 	request("GET", path+"/messages", "", stranger, 403)
 	request("DELETE", path, "", stranger, 403)

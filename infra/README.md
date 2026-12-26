@@ -6,7 +6,8 @@
 
 | URL | Service |
 |-----|---------|
-| `http://localhost:8000` | Caddy: web, `/api`, `/ws` |
+| `http://localhost:8000` | Caddy: web, `/api`, `/ws`, `/livekit` |
+| `localhost:7880`, `:7881`, `:7882/udp` | LiveKit: signalling, media over TCP, media over UDP |
 | `http://localhost:8080`, `:8081` | API and first realtime node, directly |
 | `http://localhost:9000` | Object storage |
 | `http://localhost:3030` | Grafana (monitoring only) |
@@ -40,6 +41,16 @@ docker compose --env-file .env --env-file .release -f compose.prod.yaml run --rm
 ```
 
 Then sign out and in again, choose **Open the catalogue** and add at least one avatar. Until there is one, nobody else can get past the avatar page.
+
+### Voice and video
+
+Optional, and not yet tried on a real server. No outside account is needed.
+
+1. In `.env`, set `COMPOSE_PROFILES=av`, `LIVEKIT_API_KEY` to any name and `LIVEKIT_API_SECRET` to at least 32 random characters.
+2. Open 7881/tcp, 7882/udp and 3478/udp on the server's firewall, then deploy.
+3. Test a call between two different networks, one of them a mobile hotspot.
+
+LiveKit finds the server's public address with a public STUN server. Its built-in TURN listens on UDP only here. Networks that block all UDP fall back to TCP on 7881; networks that allow only 443 need TURN over TLS, which takes its own domain and certificate ([LiveKit's deployment guide](https://docs.livekit.io/home/self-hosting/deployment/)).
 
 ### Backups
 

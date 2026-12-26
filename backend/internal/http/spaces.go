@@ -72,7 +72,7 @@ func (s *Server) getSpace(w http.ResponseWriter, r *http.Request) {
 	if space.CreatorID == user(r).Subject {
 		role = "owner"
 	}
-	s.json(w, 200, map[string]any{"id": space.ID, "name": space.Name, "role": role, "replayEnabled": space.ReplayEnabled, "dimensions": service.Dim(space.Width, space.Height), "elements": out, "areas": areas, "layoutVersion": service.LayoutVersion(space.Elements, space.Areas)})
+	s.json(w, 200, map[string]any{"id": space.ID, "name": space.Name, "role": role, "replayEnabled": space.ReplayEnabled, "callsEnabled": s.AV != nil, "dimensions": service.Dim(space.Width, space.Height), "elements": out, "areas": areas, "layoutVersion": service.LayoutVersion(space.Elements, space.Areas)})
 }
 func (s *Server) deleteSpace(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")

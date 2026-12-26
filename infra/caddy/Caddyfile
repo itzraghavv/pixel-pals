@@ -23,6 +23,11 @@
 		reverse_proxy api:8080
 	}
 
+	# LiveKit signalling for voice and video. The media itself bypasses Caddy.
+	handle_path /livekit/* {
+		reverse_proxy livekit:7880
+	}
+
 	# A room lives on one node, chosen by hashing spaceId. There are deliberately no
 	# health checks here: failing over would split a space between two nodes when the
 	# first one returns. Connections wait for their own node to restart instead.

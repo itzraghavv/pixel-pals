@@ -16,6 +16,7 @@ import (
 	"github.com/go-playground/validator/v10"
 	"github.com/itzraghavv/pixel-pals/backend/internal/activity"
 	"github.com/itzraghavv/pixel-pals/backend/internal/auth"
+	"github.com/itzraghavv/pixel-pals/backend/internal/av"
 	"github.com/itzraghavv/pixel-pals/backend/internal/platform"
 	"github.com/itzraghavv/pixel-pals/backend/internal/service"
 	"go.opentelemetry.io/otel/trace"
@@ -38,6 +39,8 @@ type Server struct {
 	Leaderboard func(ctx context.Context, spaceID string, at time.Time) ([]activity.FocusScore, error)
 	// Replay reads and erases recorded space events.
 	Replay ReplayStore
+	// AV is nil when voice and video are off.
+	AV *av.Config
 }
 type UploadSigner interface {
 	Sign(context.Context, string, int64) (any, error)
@@ -112,6 +115,7 @@ func (s *Server) Router() http.Handler {
 			r.Get("/space/{id}", s.getSpace)
 			r.Delete("/space/{id}", s.deleteSpace)
 			r.Get("/space/{id}/messages", s.messages)
+			r.Post("/space/{id}/av-token", s.avToken)
 			r.Get("/space/{id}/focus", s.focus)
 			r.Get("/space/{id}/replay", s.replay)
 			r.Put("/space/{id}/replay", s.setReplay)

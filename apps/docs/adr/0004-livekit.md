@@ -8,8 +8,8 @@ Proximity A/V needs an SFU beyond a handful of people.
 
 ## Decision
 
-Use LiveKit if the stretch goal is built. Nothing is installed yet.
+Use LiveKit, self-hosted, as built in [PRD 15](../15-nearby-av-prd.md).
 
 ## Consequences
 
-Revisit self-hosting versus LiveKit Cloud when that work starts.
+It runs as one more container, behind the optional `av` profile, and needs three more ports open. LiveKit Cloud would avoid that but needs an account.

@@ -9,6 +9,7 @@ import type { Direction } from "@/lib/world/grid";
 import type { ConnectionStatus, EndReason } from "@/lib/world/realtime";
 import { WorldSession } from "@/lib/world/session";
 import type { WorldScene } from "@/lib/scenes/world-scene";
+import { CallDock } from "./call-dock";
 import { ChatPanel } from "./chat-panel";
 import { EmoteBar } from "./emote-bar";
 import { FocusPanel } from "./focus-panel";
@@ -158,6 +159,7 @@ export function World({ space, reload }: { space: Space; reload: () => void }) {
           </Button>
         </div>
         <Minimap session={session} view={view} />
+        {space.callsEnabled && <CallDock session={session} />}
         <EmoteBar session={session} />
         {status === "closed" && endReason && (
           <Ended reason={endReason} onRejoin={() => session.start()} />

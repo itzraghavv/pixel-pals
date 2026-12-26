@@ -132,6 +132,8 @@ export const api = {
         body: { enabled },
       }),
     ),
+  avToken: (id: string) =>
+    read(client.POST("/api/v1/space/{id}/av-token", byId(id))),
   messages: (id: string, before?: string) =>
     read(
       client.GET("/api/v1/space/{id}/messages", {
