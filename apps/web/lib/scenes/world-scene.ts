@@ -112,18 +112,22 @@ export class WorldScene extends TileScene {
     // Only the first finger drags.
     let held: Phaser.Input.Pointer | null = null;
     let moved = false;
+    let last: Point = { x: 0, y: 0 };
     this.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
       if (held?.isDown) return;
       held = pointer;
       moved = false;
+      last = { x: pointer.x, y: pointer.y };
     });
     this.input.on("pointermove", (pointer: Phaser.Input.Pointer) => {
       if (pointer !== held || !pointer.isDown || !this.center) return;
+      // After the page changes, Chrome can send a move of its own during a press, at
+      // an old position and with no button held. It is not part of the drag.
+      if (!pointer.wasTouch && !(pointer.event as MouseEvent).buttons) return;
       if (!moved && pointer.getDistance() <= CLICK_SLOP) return;
-      // Include the first few pixels, so the map does not lag behind the pointer.
-      const from = moved
-        ? pointer.prevPosition
-        : { x: pointer.downX, y: pointer.downY };
+      // From the last real move, or from the press, so the map does not lag behind.
+      const from = last;
+      last = { x: pointer.x, y: pointer.y };
       moved = true;
       this.dragged = true;
       this.game.canvas.style.cursor = "grabbing";
