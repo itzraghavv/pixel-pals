@@ -1,10 +1,7 @@
 import { createStore } from "zustand/vanilla";
 import type { ChatHistoryMessage, Space } from "../api/client";
 import { Emitter } from "../emitter";
-import { Desk, type DeskServerMessage, type DeskView } from "./desk";
 import { EMOTE_MS, type Emote } from "./emotes";
-import { focusTimer, type FocusAction, type FocusTimer } from "./focus";
-import { gamesFrom, type GameAction, type Games } from "./games";
 import {
   Grid,
   parseDimensions,
@@ -41,13 +38,6 @@ export type RoomState = {
   unread: number;
   chatVisible: boolean;
   notice: string | null;
-  focus: FocusTimer | null;
-  games: Games | null;
-  gameNotice: string | null;
-  recording: boolean;
-  desks: DeskView[];
-  /** The desk you are standing at, with its shared document. */
-  desk: { id: string; users: string[]; doc: Desk } | null;
   /** Reactions still showing. A repeat is a new object, so it can be shown again. */
   emotes: Record<string, { emoji: Emote }>;
 };
@@ -85,12 +75,6 @@ export class WorldSession {
     unread: 0,
     chatVisible: false,
     notice: null,
-    focus: null,
-    games: null,
-    gameNotice: null,
-    recording: false,
-    desks: [],
-    desk: null,
     emotes: {},
   }));
   space: Space;
@@ -105,8 +89,6 @@ export class WorldSession {
     ReturnType<typeof setTimeout>
   >();
   private timer: ReturnType<typeof setTimeout> | undefined;
-  /** The desk open when the connection dropped, which may hold unsent changes. */
-  private lostDesk: { id: string; contents: Uint8Array } | null = null;
 
   constructor(private readonly options: Options) {
     this.space = options.space;
@@ -127,7 +109,6 @@ export class WorldSession {
 
   stop(): void {
     this.halt();
-    this.closeDesk();
     this.clearEmotes();
     this.client.stop();
   }
@@ -172,26 +153,6 @@ export class WorldSession {
   say(text: string, channel: Channel, to?: string): boolean {
     this.store.setState({ notice: null });
     return this.client.send({ type: "chat", payload: { text, channel, to } });
-  }
-
-  focusOn(action: FocusAction): boolean {
-    return this.client.send({ type: "focus", payload: action });
-  }
-
-  placeDesk(): boolean {
-    return this.client.send({ type: "desk", payload: { action: "place" } });
-  }
-
-  removeDesk(id: string): boolean {
-    return this.client.send({
-      type: "desk",
-      payload: { action: "remove", id },
-    });
-  }
-
-  play(action: GameAction): boolean {
-    this.store.setState({ gameNotice: null });
-    return this.client.send({ type: "game", payload: action });
   }
 
   emote(emoji: Emote): boolean {
@@ -263,19 +224,7 @@ export class WorldSession {
           players,
           nearby: [],
           notice: null,
-          // A running timer and any games are sent right after this.
-          focus: null,
-          games: null,
-          gameNotice: null,
-          recording: false,
-          // Desks, if the space has any, are sent right after this too.
-          desks: [],
         });
-        if (state.desk) {
-          const { id, doc } = state.desk;
-          this.lostDesk = { id, contents: doc.contents() };
-        }
-        this.closeDesk();
         this.clearEmotes();
         this.events.emit("reset", undefined);
         void this.loadHistory();
@@ -314,8 +263,6 @@ export class WorldSession {
         this.store.setState({ nearby: message.payload.peers });
         break;
       case "chat":
-        // The AI host greets again after a reconnect. Keep the first greeting.
-        if (isWelcome(message.payload) && state.messages.some(isWelcome)) break;
         this.addMessages([message.payload]);
         if (!state.chatVisible && message.payload.userId !== state.selfId) {
           this.store.setState({ unread: state.unread + 1 });
@@ -323,19 +270,6 @@ export class WorldSession {
         break;
       case "emote":
         this.showEmote(message.payload.userId, message.payload.emoji);
-        break;
-      case "recording":
-        this.store.setState({ recording: message.payload.enabled });
-        break;
-      case "games":
-        this.store.setState({
-          games: gamesFrom(message.payload, Date.now()),
-        });
-        break;
-      case "focus":
-        this.store.setState({
-          focus: focusTimer(message.payload, Date.now()),
-        });
         break;
       case "pal": {
         const player = state.players[message.payload.userId];
@@ -350,22 +284,11 @@ export class WorldSession {
       case "pal-reaction":
         this.events.emit("cared", message.payload);
         break;
-      case "desks":
-      case "desk-open":
-      case "desk-seats":
-      case "desk-update":
-      case "desk-cursor":
-      case "desk-compact":
-        this.receiveDesk(message);
-        break;
       case "space-updated":
         this.options.onLayoutChanged();
         break;
       case "error":
         // Fatal errors also close the socket, which reports them through the status.
-        if (message.payload.code === "game-refused") {
-          this.store.setState({ gameNotice: message.payload.message });
-        }
         if (message.payload.code === "recipient-unavailable") {
           this.store.setState({
             notice:
@@ -374,51 +297,6 @@ export class WorldSession {
         }
         break;
     }
-  }
-
-  private receiveDesk(message: DeskServerMessage): void {
-    if (message.type === "desks") {
-      this.store.setState({ desks: message.payload.desks });
-      return;
-    }
-    if (message.type === "desk-open") {
-      this.closeDesk();
-      const { id, updates } = message.payload;
-      const self = this.self();
-      if (!id || !self) return;
-      const user = { userId: self.userId, name: self.username };
-      const doc = new Desk(id, updates, user, (out) => this.client.send(out));
-      this.store.setState({ desk: { id, users: [self.userId], doc } });
-      if (this.lostDesk?.id === id) {
-        doc.recover(this.lostDesk.contents);
-        this.lostDesk = null;
-      }
-      return;
-    }
-    const { desk } = this.store.getState();
-    if (desk?.id !== message.payload.id) return;
-    switch (message.type) {
-      case "desk-seats": {
-        const { users } = message.payload;
-        desk.doc.seated(users);
-        this.store.setState({ desk: { ...desk, users } });
-        break;
-      }
-      case "desk-update":
-        desk.doc.applyUpdate(message.payload.update);
-        break;
-      case "desk-cursor":
-        desk.doc.applyCursor(message.payload.state);
-        break;
-      case "desk-compact":
-        desk.doc.compact(message.payload.seq);
-        break;
-    }
-  }
-
-  private closeDesk(): void {
-    this.store.getState().desk?.doc.close();
-    this.store.setState({ desk: null });
   }
 
   private showEmote(userId: string, emoji: Emote): void {
@@ -477,8 +355,6 @@ export function mergeMessages(
   );
   return [...byId.values()].sort((a, b) => (a.id < b.id ? -1 : 1)).slice(-500);
 }
-
-const isWelcome = (message: ChatMessage) => message.id.endsWith("-welcome");
 
 const facing = (user: Presence): Player => ({
   ...user,

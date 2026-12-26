@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/itzraghavv/pixel-pals/backend/internal/activity"
-	"github.com/itzraghavv/pixel-pals/backend/internal/aihost"
 	"github.com/itzraghavv/pixel-pals/backend/internal/auth"
 	"github.com/itzraghavv/pixel-pals/backend/internal/platform"
 	"github.com/itzraghavv/pixel-pals/backend/internal/realtime"
@@ -62,16 +61,8 @@ func run(log *slog.Logger) error {
 	}
 
 	options := realtime.Options{
-		Origins: c.Origins, Compat: c.Compat, AllowOverlap: c.AllowOverlap, ProximityRadius: c.ProximityRadius,
-		Focus:  activity.Focus{Client: redisClient},
-		Care:   activity.Care{Client: redisClient},
-		Replay: activity.Replay{Client: redisClient},
-		Desks:  store.New(pool),
-	}
-	if c.HostKey != "" {
-		host := aihost.New(c.HostKey, c.HostModel)
-		options.Host, options.HostBudget = host, activity.HostBudget{Client: redisClient, Daily: c.HostDailyLimit}
-		log.Info("AI host on", "model", host.Model(), "daily_limit", c.HostDailyLimit)
+		Origins: c.Origins, ProximityRadius: c.ProximityRadius,
+		Care: activity.Care{Client: redisClient},
 	}
 	ws := realtime.NewServer(store.New(pool), auth.Tokens{Secret: []byte(c.JWTSecret)}, options, log)
 	updatesDone := make(chan struct{})

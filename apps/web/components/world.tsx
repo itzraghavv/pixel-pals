@@ -12,10 +12,7 @@ import type { WorldScene } from "@/lib/scenes/world-scene";
 import { CallDock } from "./call-dock";
 import { ChatPanel } from "./chat-panel";
 import { EmoteBar } from "./emote-bar";
-import { DeskOverlay } from "./desk-overlay";
-import { FocusPanel } from "./focus-panel";
 import { Minimap } from "./minimap";
-import { GamesPanel } from "./games-panel";
 import { PeoplePanel } from "./people-panel";
 import { Button, ButtonLink } from "./ui";
 
@@ -127,7 +124,6 @@ export function World({ space, reload }: { space: Space; reload: () => void }) {
           Leave
         </Link>
         <h1 className="mr-auto text-2xl wrap-anywhere">{space.name}</h1>
-        <RecordingControls session={session} space={space} reload={reload} />
         {space.role === "owner" && (
           <Link
             href={`/space/${space.id}/edit`}
@@ -162,68 +158,12 @@ export function World({ space, reload }: { space: Space; reload: () => void }) {
         <Minimap session={session} view={view} />
         {space.callsEnabled && <CallDock session={session} />}
         <EmoteBar session={session} />
-        <DeskOverlay session={session} isOwner={space.role === "owner"} />
         {status === "closed" && endReason && (
           <Ended reason={endReason} onRejoin={() => session.start()} />
         )}
       </main>
-      <SidePanel session={session} isOwner={space.role === "owner"} />
+      <SidePanel session={session} />
     </div>
-  );
-}
-
-function RecordingControls({
-  session,
-  space,
-  reload,
-}: {
-  session: WorldSession;
-  space: Space;
-  reload: () => void;
-}) {
-  const recording = useStore(session.store, (state) => state.recording);
-  const [failed, setFailed] = useState(false);
-  const toggle = async () => {
-    setFailed(false);
-    try {
-      await api.setReplay(space.id, !space.replayEnabled);
-      reload();
-    } catch {
-      setFailed(true);
-    }
-  };
-  return (
-    <>
-      {recording && (
-        <p className="flex items-center gap-2 bg-coral px-2">
-          <span aria-hidden className="size-3 bg-ink" />
-          Recording for replay
-        </p>
-      )}
-      {space.replayEnabled && (
-        <Link
-          href={`/space/${space.id}/replay`}
-          className="underline underline-offset-4"
-        >
-          Watch replay
-        </Link>
-      )}
-      {space.role === "owner" && (
-        <button
-          type="button"
-          title={
-            space.replayEnabled
-              ? "Stops recording and erases what was recorded"
-              : "Keeps up to 24 hours of movement and space chat for members to watch"
-          }
-          onClick={() => void toggle()}
-          className="underline underline-offset-4"
-        >
-          {space.replayEnabled ? "Turn replay off" : "Turn replay on"}
-        </button>
-      )}
-      {failed && <p role="alert">Replay could not be changed.</p>}
-    </>
   );
 }
 
@@ -289,16 +229,8 @@ function Ended({
   );
 }
 
-function SidePanel({
-  session,
-  isOwner,
-}: {
-  session: WorldSession;
-  isOwner: boolean;
-}) {
-  const [tab, setTab] = useState<"people" | "chat" | "focus" | "games">(
-    "people",
-  );
+function SidePanel({ session }: { session: WorldSession }) {
+  const [tab, setTab] = useState<"people" | "chat">("people");
   const [recipient, setRecipient] = useState("space");
   const [draft, setDraft] = useState("");
   const count = useStore(
@@ -313,7 +245,7 @@ function SidePanel({
     "min-h-11 border-b-3 border-ink font-display text-lg aria-selected:border-transparent aria-selected:bg-white not-aria-selected:bg-pond";
   return (
     <aside className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] border-t-3 border-ink bg-white md:border-t-0 md:border-l-3">
-      <div role="tablist" aria-label="Side panel" className="grid grid-cols-4">
+      <div role="tablist" aria-label="Side panel" className="grid grid-cols-2">
         <button
           type="button"
           role="tab"
@@ -342,28 +274,6 @@ function SidePanel({
             </span>
           )}
         </button>
-        <button
-          type="button"
-          role="tab"
-          id="tab-focus"
-          aria-controls="side"
-          aria-selected={tab === "focus"}
-          className={`${tabClass} border-l-3`}
-          onClick={() => setTab("focus")}
-        >
-          Focus
-        </button>
-        <button
-          type="button"
-          role="tab"
-          id="tab-games"
-          aria-controls="side"
-          aria-selected={tab === "games"}
-          className={`${tabClass} border-l-3`}
-          onClick={() => setTab("games")}
-        >
-          Games
-        </button>
       </div>
       <div
         role="tabpanel"
@@ -379,10 +289,6 @@ function SidePanel({
               setTab("chat");
             }}
           />
-        ) : tab === "focus" ? (
-          <FocusPanel session={session} isOwner={isOwner} />
-        ) : tab === "games" ? (
-          <GamesPanel session={session} isOwner={isOwner} />
         ) : (
           <ChatPanel
             session={session}

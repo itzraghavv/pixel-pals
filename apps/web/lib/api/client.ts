@@ -6,7 +6,6 @@ export type Space = components["schemas"]["Space"];
 export type SpaceSummary = components["schemas"]["SpaceSummary"];
 export type Element = components["schemas"]["Element"];
 export type Avatar = components["schemas"]["Avatar"];
-export type FocusSummary = components["schemas"]["FocusSummary"];
 export type Pal = components["schemas"]["Pal"];
 export type Me = components["schemas"]["Me"];
 export type ChatHistoryMessage = components["schemas"]["ChatMessage"];
@@ -71,11 +70,7 @@ export const api = {
     signedIn(token);
   },
   signUp: (username: string, password: string) =>
-    read(
-      client.POST("/api/v1/sign-up", {
-        body: { username, password, type: "user" },
-      }),
-    ),
+    read(client.POST("/api/v1/sign-up", { body: { username, password } })),
   signOut: () =>
     exclusive(async () => {
       await read(client.POST("/api/v1/auth/logout"));
@@ -107,29 +102,6 @@ export const api = {
     read(
       client.POST("/api/v1/invites/{token}/accept", {
         params: { path: { token } },
-      }),
-    ),
-  focus: (id: string) => read(client.GET("/api/v1/space/{id}/focus", byId(id))),
-  /** Every recorded event still kept, oldest first. */
-  async replay(id: string) {
-    const events: components["schemas"]["ReplayEvent"][] = [];
-    for (;;) {
-      const page = await read(
-        client.GET("/api/v1/space/{id}/replay", {
-          params: { path: { id }, query: { after: events.at(-1)?.id } },
-        }),
-      );
-      events.push(...page.events);
-      // The stream is capped near 20,000, so this only guards against a busy room.
-      if (!page.hasMore || events.length >= 30_000)
-        return { enabled: page.enabled, events };
-    }
-  },
-  setReplay: (id: string, enabled: boolean) =>
-    read(
-      client.PUT("/api/v1/space/{id}/replay", {
-        ...byId(id),
-        body: { enabled },
       }),
     ),
   avToken: (id: string) =>

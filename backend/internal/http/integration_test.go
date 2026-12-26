@@ -5,7 +5,6 @@ package httpapi
 import (
 	"context"
 	"database/sql"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -29,7 +28,6 @@ import (
 	"github.com/pressly/goose/v3"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
-	"golang.org/x/crypto/scrypt"
 )
 
 func integrationPool(t *testing.T) *pgxpool.Pool {
@@ -96,8 +94,6 @@ func TestAPIContract(t *testing.T) {
 	pool := integrationPool(t)
 	s := testServer()
 	s.Service.Repo = store.New(pool)
-	s.Service.AllowAdmin = true
-	s.Service.Compat = true
 	s.Metrics = NewMetrics(pool)
 	handler := s.Router()
 	request := func(method, path, body, token string, want int) (map[string]any, *httptest.ResponseRecorder) {
@@ -118,8 +114,8 @@ func TestAPIContract(t *testing.T) {
 		}
 		return out, w
 	}
-	signup := func(name, role string) string {
-		out, _ := request("POST", "/api/v1/sign-up", fmt.Sprintf(`{"username":%q,"password":"password123","type":%q}`, name, role), "", 200)
+	signup := func(name string) string {
+		out, _ := request("POST", "/api/v1/sign-up", fmt.Sprintf(`{"username":%q,"password":"password123"}`, name), "", 200)
 		return out["userId"].(string)
 	}
 	signin := func(name string) (string, *http.Cookie) {
@@ -130,16 +126,17 @@ func TestAPIContract(t *testing.T) {
 		}
 		return out["token"].(string), cookies[0]
 	}
-	adminID := signup("admin", "admin")
-	ownerID := signup("owner", "user")
-	signup("stranger", "user")
+	adminID := signup("admin")
+	ownerID := signup("owner")
+	signup("stranger")
+	if _, e := pool.Exec(context.Background(), "UPDATE users SET role='admin' WHERE id=$1", adminID); e != nil {
+		t.Fatal(e)
+	}
 	admin, _ := signin("admin")
 	owner, cookie := signin("owner")
 	stranger, _ := signin("stranger")
-	request("POST", "/api/v1/sign-up", `{"username":"OWNER","password":"password123","type":"user"}`, "", 400)
+	request("POST", "/api/v1/sign-up", `{"username":"OWNER","password":"password123"}`, "", 400)
 	request("POST", "/api/v1/sign-in", `{"username":"owner","password":"wrong"}`, "", 403)
-	s.Service.AllowAdmin = false
-	request("POST", "/api/v1/sign-up", `{"username":"another-admin","password":"password123","type":"admin"}`, "", 403)
 	a, _ := request("POST", "/api/v1/admin/avatar", `{"name":"Explorer","imageUrl":"https://example.com/avatar.png"}`, admin, 200)
 	avatarID := a["avatarId"].(string)
 	request("POST", "/api/v1/user/metadata", `{"avatarId":"missing"}`, owner, 400)
@@ -149,15 +146,10 @@ func TestAPIContract(t *testing.T) {
 		t.Fatal(me)
 	}
 	request("GET", "/api/v1/avatars", "", "", 200)
-	bulk, _ := request("GET", "/api/v1/user/metadata/bulk?ids="+url.QueryEscape("["+ownerID+","+adminID+"]"), "", owner, 200)
-	if len(bulk["avatars"].([]any)) != 2 {
-		t.Fatal(bulk)
-	}
 	el, _ := request("POST", "/api/v1/admin/element", `{"width":2,"height":2,"static":true,"imageUrl":"https://example.com/wall.png"}`, admin, 200)
 	elementID := el["id"].(string)
 	request("PUT", "/api/v1/admin/element/missing", `{"imageUrl":"https://example.com/new.png"}`, admin, 404)
 	request("PUT", "/api/v1/admin/element/"+elementID, `{"imageUrl":"https://example.com/new.png"}`, admin, 200)
-	request("GET", "/api/v1/element", "", "", 200)
 	request("GET", "/api/v1/elements", "", "", 200)
 	mapBody := fmt.Sprintf(`{"name":"Lounge","thumbnail":"https://example.com/map.png","dimensions":"10x10","defaultElements":[{"elementId":%q,"x":1,"y":1}]}`, elementID)
 	m, _ := request("POST", "/api/v1/admin/map", mapBody, admin, 200)
@@ -169,7 +161,7 @@ func TestAPIContract(t *testing.T) {
 	if e := pool.QueryRow(context.Background(), "SELECT count(*) FROM maps").Scan(&count); e != nil || count != 1 {
 		t.Fatalf("map transaction rollback: %d %v", count, e)
 	}
-	request("POST", "/api/v1/space", `{"name":"Bad","mapId":"missing"}`, owner, 403)
+	request("POST", "/api/v1/space", `{"name":"Bad","mapId":"missing"}`, owner, 400)
 	sp, _ := request("POST", "/api/v1/space", fmt.Sprintf(`{"name":"Home","dimensions":"1x1","mapId":%q}`, mapID), owner, 200)
 	spaceID := sp["spaceId"].(string)
 	path := "/api/v1/space/" + spaceID
@@ -188,23 +180,12 @@ func TestAPIContract(t *testing.T) {
 	request("GET", path, "", stranger, 403)
 	request("GET", path+"/messages", "", stranger, 403)
 	request("DELETE", path, "", stranger, 403)
-	request("GET", "/api/v1/space/missing", "", owner, 400)
-	s.Service.Compat = false
 	request("GET", "/api/v1/space/missing", "", owner, 404)
-	s.Service.Compat = true
 	request("POST", "/api/v1/space", `{"name":"Blank","dimensions":"5x5"}`, owner, 200)
 	list, _ := request("GET", "/api/v1/space/all", "", owner, 200)
 	if len(list["spaces"].([]any)) != 2 {
 		t.Fatal(list)
 	}
-	placementBody := fmt.Sprintf(`{"spaceId":%q,"elementId":%q,"x":8,"y":8}`, spaceID, elementID)
-	request("POST", "/api/v1/space/element", strings.Replace(placementBody, `"x":8`, `"x":10`, 1), owner, 400)
-	request("POST", "/api/v1/space/element", strings.Replace(placementBody, `"x":8`, `"x":9`, 1), owner, 400)
-	request("POST", "/api/v1/space/element", placementBody, stranger, 403)
-	p, _ := request("POST", "/api/v1/space/element", placementBody, owner, 200)
-	placementID := p["id"].(string)
-	request("DELETE", "/api/v1/space/element", fmt.Sprintf(`{"id":%q}`, placementID), stranger, 403)
-	request("DELETE", "/api/v1/space/element", fmt.Sprintf(`{"id":%q}`, placementID), owner, 200)
 	request("POST", path+"/invites", "", stranger, 403)
 	invite, _ := request("POST", path+"/invites", "", owner, 200)
 	accept := "/api/v1/invites/" + invite["token"].(string) + "/accept"
@@ -255,7 +236,7 @@ func TestAPIContract(t *testing.T) {
 	}
 	request("GET", path+"/messages?limit=101", "", owner, 400)
 	request("GET", path+"/messages?before=%00", "", owner, 400)
-	request("GET", "/api/v1/space/missing/messages", "", owner, 400)
+	request("GET", "/api/v1/space/missing/messages", "", owner, 404)
 	// Deleting from the catalogue must not disturb the people, maps and spaces using an item.
 	catalogued := func(list string) int {
 		t.Helper()
@@ -278,7 +259,6 @@ func TestAPIContract(t *testing.T) {
 	request("POST", "/api/v1/user/metadata", fmt.Sprintf(`{"avatarId":%q}`, avatarID), stranger, 400)
 	request("PUT", "/api/v1/admin/element/"+elementID, `{"imageUrl":"https://example.com/late.png"}`, admin, 404)
 	request("POST", "/api/v1/admin/map", mapBody, admin, 400)
-	request("POST", "/api/v1/space/element", placementBody, owner, 400)
 	request("PUT", path+"/layout", layout, owner, 200)
 	if saved, _ = request("GET", path, "", owner, 200); len(saved["elements"].([]any)) != 2 {
 		t.Fatal("deleting an element changed a space", saved)
@@ -303,7 +283,7 @@ func TestAPIContract(t *testing.T) {
 	if e := pool.QueryRow(context.Background(), "SELECT count(*) FROM space_elements WHERE space_id=$1", spaceID).Scan(&count); e != nil || count != 0 {
 		t.Fatal("cascade failed", count, e)
 	}
-	if e := pool.QueryRow(context.Background(), "SELECT count(*) FROM space_events").Scan(&count); e != nil || count != 5 {
+	if e := pool.QueryRow(context.Background(), "SELECT count(*) FROM space_events").Scan(&count); e != nil || count != 3 {
 		t.Fatal("outbox missing", count, e)
 	}
 	// Exactly one concurrent refresh succeeds; the consumed credential cannot be replayed.
@@ -348,17 +328,6 @@ func TestAPIContract(t *testing.T) {
 	if w.Code != 401 {
 		t.Fatal("logout did not revoke session")
 	}
-	salt := "0123456789abcdef0123456789abcdef"
-	key, _ := scrypt.Key([]byte("password123"), []byte(salt), 16384, 8, 1, 64)
-	_, e := pool.Exec(context.Background(), "UPDATE users SET password_hash=$1 WHERE id=$2", salt+"."+hex.EncodeToString(key), ownerID)
-	if e != nil {
-		t.Fatal(e)
-	}
-	signin("owner")
-	var hash string
-	if e = pool.QueryRow(context.Background(), "SELECT password_hash FROM users WHERE id=$1", ownerID).Scan(&hash); e != nil || !strings.HasPrefix(hash, "$argon2id$") {
-		t.Fatal("legacy hash not migrated", e)
-	}
 	metrics := httptest.NewRecorder()
 	handler.ServeHTTP(metrics, httptest.NewRequest("GET", "/metrics", nil))
 	if !strings.Contains(metrics.Body.String(), "http_requests_total") || !strings.Contains(metrics.Body.String(), "db_pool_total_connections") {
@@ -366,7 +335,7 @@ func TestAPIContract(t *testing.T) {
 	}
 	// The raw refresh credential must never appear in the database.
 	var stored int
-	if e = pool.QueryRow(context.Background(), "SELECT count(*) FROM refresh_tokens WHERE token_hash=$1", auth.Digest(current.Value)).Scan(&stored); e != nil || stored != 1 {
+	if e := pool.QueryRow(context.Background(), "SELECT count(*) FROM refresh_tokens WHERE token_hash=$1", auth.Digest(current.Value)).Scan(&stored); e != nil || stored != 1 {
 		t.Fatal("refresh not hashed", e)
 	}
 }

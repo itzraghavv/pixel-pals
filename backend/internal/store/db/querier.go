@@ -9,7 +9,6 @@ import (
 )
 
 type Querier interface {
-	AddFocusSeconds(ctx context.Context, arg AddFocusSecondsParams) error
 	AddMember(ctx context.Context, arg AddMemberParams) error
 	AddPalXP(ctx context.Context, arg AddPalXPParams) error
 	BulkMetadata(ctx context.Context, dollar_1 []string) ([]BulkMetadataRow, error)
@@ -30,30 +29,24 @@ type Querier interface {
 	CreateSpaceAreas(ctx context.Context, arg CreateSpaceAreasParams) error
 	CreateUser(ctx context.Context, arg CreateUserParams) error
 	DeleteAvatar(ctx context.Context, id string) (int64, error)
-	DeleteDesk(ctx context.Context, id string) error
 	DeleteElement(ctx context.Context, id string) (int64, error)
 	DeleteEvent(ctx context.Context, id int64) error
-	DeletePlacement(ctx context.Context, id string) error
 	DeleteSpace(ctx context.Context, id string) error
 	EnqueueSpaceEvent(ctx context.Context, spaceID string) error
 	FeedPal(ctx context.Context, userID string) error
-	FocusTotal(ctx context.Context, userID string) (int64, error)
 	GetAvatar(ctx context.Context, id string) (Avatar, error)
 	GetElement(ctx context.Context, id string) (Element, error)
 	GetInvite(ctx context.Context, tokenHash string) (SpaceInvite, error)
 	GetMap(ctx context.Context, id string) (Map, error)
 	GetMapElements(ctx context.Context, mapID string) ([]MapElement, error)
 	GetPal(ctx context.Context, userID string) (Pal, error)
-	GetPlacement(ctx context.Context, id string) (SpaceElement, error)
 	GetSpace(ctx context.Context, id string) (Space, error)
 	GetSpaceAreaTiles(ctx context.Context, spaceID string) ([]GetSpaceAreaTilesRow, error)
 	GetSpaceElements(ctx context.Context, spaceID string) ([]GetSpaceElementsRow, error)
 	IsMember(ctx context.Context, arg IsMemberParams) (bool, error)
 	ListAvatars(ctx context.Context) ([]Avatar, error)
 	ListChatMessages(ctx context.Context, arg ListChatMessagesParams) ([]ListChatMessagesRow, error)
-	ListDesks(ctx context.Context, spaceID string) ([]Desk, error)
 	ListElements(ctx context.Context) ([]Element, error)
-	ListFocusDays(ctx context.Context, userID string) ([]ListFocusDaysRow, error)
 	ListMaps(ctx context.Context) ([]Map, error)
 	ListSharedSpaces(ctx context.Context, userID string) ([]Space, error)
 	ListSpaces(ctx context.Context, creatorID string) ([]Space, error)
@@ -61,16 +54,12 @@ type Querier interface {
 	PendingEvents(ctx context.Context) ([]SpaceEvent, error)
 	PetPal(ctx context.Context, userID string) error
 	RevokeRefresh(ctx context.Context, tokenHash string) error
-	SaveDesk(ctx context.Context, arg SaveDeskParams) error
 	SetAvatar(ctx context.Context, arg SetAvatarParams) error
-	SetSpaceReplay(ctx context.Context, arg SetSpaceReplayParams) error
 	TrimChatMessages(ctx context.Context, spaceID string) error
 	UpdateElement(ctx context.Context, arg UpdateElementParams) (int64, error)
-	UpdatePassword(ctx context.Context, arg UpdatePasswordParams) error
 	UpsertPal(ctx context.Context, arg UpsertPalParams) (Pal, error)
 	UserByID(ctx context.Context, id string) (User, error)
 	UserByUsername(ctx context.Context, username string) (User, error)
-	Usernames(ctx context.Context, dollar_1 []string) ([]UsernamesRow, error)
 }
 
 var _ Querier = (*Queries)(nil)

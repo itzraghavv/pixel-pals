@@ -11,7 +11,7 @@ import (
 func TestRoomMovementAndLeave(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	r := newRoom(true)
+	r := newRoom()
 	r.grid, _ = newGrid(db.Space{Width: 3, Height: 1}, []db.GetSpaceElementsRow{
 		{X: 2, Width: 1, Height: 1, Static: true},
 	})
@@ -61,7 +61,7 @@ func expectTypes(t *testing.T, c *client, types ...string) {
 func TestRoomEvictsSlowConsumer(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	r := newRoom(false)
+	r := newRoom()
 	r.grid, _ = newGrid(db.Space{Width: 3, Height: 1}, nil)
 	a, b, slow := newClient(), newClient(), newClient()
 	a.UserID, b.UserID, slow.UserID = "a", "b", "slow"

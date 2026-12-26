@@ -14,7 +14,6 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
 	"github.com/go-playground/validator/v10"
-	"github.com/itzraghavv/pixel-pals/backend/internal/activity"
 	"github.com/itzraghavv/pixel-pals/backend/internal/auth"
 	"github.com/itzraghavv/pixel-pals/backend/internal/av"
 	"github.com/itzraghavv/pixel-pals/backend/internal/platform"
@@ -35,10 +34,6 @@ type Server struct {
 	Upload    UploadSigner
 	Metrics   *Metrics
 	RateLimit func(context.Context, string) (bool, error)
-	// Leaderboard reads this week's focus times for a space.
-	Leaderboard func(ctx context.Context, spaceID string, at time.Time) ([]activity.FocusScore, error)
-	// Replay reads and erases recorded space events.
-	Replay ReplayStore
 	// AV is nil when voice and video are off.
 	AV *av.Config
 }
@@ -96,7 +91,6 @@ func (s *Server) Router() http.Handler {
 		r.Post("/auth/refresh", s.refresh)
 		r.Post("/auth/logout", s.logout)
 		r.Get("/avatars", s.avatars)
-		r.Get("/element", s.elements)
 		r.Get("/elements", s.elements)
 		r.Get("/maps", s.maps)
 		r.Group(func(r chi.Router) {
@@ -105,20 +99,14 @@ func (s *Server) Router() http.Handler {
 			r.Get("/pal", s.pal)
 			r.Put("/pal", s.setPal)
 			r.Post("/user/metadata", s.setAvatar)
-			r.Get("/user/metadata/bulk", s.bulkMetadata)
 			r.Post("/space", s.createSpace)
 			r.Get("/space/all", s.listSpaces)
 			r.Get("/space/shared", s.sharedSpaces)
 			r.Put("/space/{id}/layout", s.saveLayout)
-			r.Post("/space/element", s.addPlacement)
-			r.Delete("/space/element", s.removePlacement)
 			r.Get("/space/{id}", s.getSpace)
 			r.Delete("/space/{id}", s.deleteSpace)
 			r.Get("/space/{id}/messages", s.messages)
 			r.Post("/space/{id}/av-token", s.avToken)
-			r.Get("/space/{id}/focus", s.focus)
-			r.Get("/space/{id}/replay", s.replay)
-			r.Put("/space/{id}/replay", s.setReplay)
 			r.Post("/space/{id}/invites", s.invite)
 			r.Post("/invites/{token}/accept", s.acceptInvite)
 			r.Route("/admin", func(r chi.Router) {
@@ -152,11 +140,7 @@ func (s *Server) fail(w http.ResponseWriter, e error) {
 		s.Logger.Error("request failed", "error", e)
 		api = &service.Error{Status: 500, Code: "INTERNAL_ERROR", Message: "Internal server error"}
 	}
-	v := map[string]any{"error": map[string]string{"code": api.Code, "message": api.Message}}
-	if s.Config.Compat {
-		v["message"] = api.Message
-	}
-	s.json(w, api.Status, v)
+	s.json(w, api.Status, map[string]any{"error": map[string]string{"code": api.Code, "message": api.Message}})
 }
 func (s *Server) decode(w http.ResponseWriter, r *http.Request, v any) bool {
 	d := json.NewDecoder(r.Body)

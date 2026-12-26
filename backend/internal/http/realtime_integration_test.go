@@ -61,7 +61,7 @@ func TestRealtimeOutboxContract(t *testing.T) {
 	}
 
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	ws := realtime.NewServer(repo, tokens, realtime.Options{AllowOverlap: true, ProximityRadius: 3}, log)
+	ws := realtime.NewServer(repo, tokens, realtime.Options{ProximityRadius: 3}, log)
 	httpServer := httptest.NewServer(ws)
 	defer httpServer.Close()
 	watchDone := make(chan struct{})
@@ -126,7 +126,8 @@ func TestRealtimeOutboxContract(t *testing.T) {
 	deliverDone := make(chan struct{})
 	go func() { defer close(deliverDone); platform.DeliverEvents(deliverCtx, repo, redisClient, log) }()
 	defer func() { stop(); <-deliverDone }()
-	if _, err := svc.AddPlacement(ctx, owner, service.AddPlacementInput{SpaceID: id, ElementID: "wall", X: &joined.Self.X, Y: &joined.Self.Y}); err != nil {
+	wall := service.PlacementInput{ElementID: "wall", X: &joined.Self.X, Y: &joined.Self.Y}
+	if err := svc.SaveLayout(ctx, id, owner, service.LayoutInput{Elements: []service.PlacementInput{wall}, Areas: []service.AreaTileInput{}}); err != nil {
 		t.Fatal(err)
 	}
 	var update map[string]any

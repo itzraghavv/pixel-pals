@@ -1,9 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { useStore } from "zustand";
 import { emoteName } from "@/lib/world/emotes";
-import { phaseAt } from "@/lib/world/focus";
 import {
   CARE_REACH,
   type Player,
@@ -18,18 +16,7 @@ export function PeoplePanel({
   session: WorldSession;
   onMessage: (userId: string) => void;
 }) {
-  const { players, selfId, nearby, focus, emotes } = useStore(session.store);
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!focus) return;
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, [focus]);
-  const status = focus
-    ? phaseAt(focus, now).name === "focus"
-      ? "Focusing"
-      : "On break"
-    : "";
+  const { players, selfId, nearby, emotes } = useStore(session.store);
   const people = Object.values(players).sort(
     (a, b) =>
       Number(b.userId === selfId) - Number(a.userId === selfId) ||
@@ -70,9 +57,6 @@ export function PeoplePanel({
                 )}
                 {nearby.includes(person.userId) && (
                   <span className="bg-butter px-2 text-sm">Nearby</span>
-                )}
-                {focus?.participants.includes(person.userId) && (
-                  <span className="bg-pond px-2 text-sm">{status}</span>
                 )}
               </button>
               {!isSelf && (

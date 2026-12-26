@@ -24,14 +24,6 @@ type ChatMessage struct {
 	CreatedAt pgtype.Timestamptz
 }
 
-type Desk struct {
-	ID      string
-	SpaceID string
-	X       int32
-	Y       int32
-	Updates [][]byte
-}
-
 type Element struct {
 	ID        string
 	Width     int32
@@ -40,12 +32,6 @@ type Element struct {
 	ImageUrl  string
 	CreatedAt pgtype.Timestamptz
 	DeletedAt pgtype.Timestamptz
-}
-
-type FocusDay struct {
-	UserID  string
-	Day     pgtype.Date
-	Seconds int32
 }
 
 type Map struct {
@@ -82,14 +68,13 @@ type RefreshToken struct {
 }
 
 type Space struct {
-	ID            string
-	Name          string
-	Width         int32
-	Height        int32
-	ThumbnailUrl  string
-	CreatorID     string
-	CreatedAt     pgtype.Timestamptz
-	ReplayEnabled bool
+	ID           string
+	Name         string
+	Width        int32
+	Height       int32
+	ThumbnailUrl string
+	CreatorID    string
+	CreatedAt    pgtype.Timestamptz
 }
 
 type SpaceAreaTile struct {

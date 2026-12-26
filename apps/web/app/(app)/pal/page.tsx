@@ -76,8 +76,8 @@ function PalForm({ pal }: { pal: Pal | null }) {
             {pal ? "Change your pal" : "Adopt a pal"}
           </h1>
           <p className="mt-2">
-            It follows you around and grows while you spend time, focus and chat
-            in spaces.
+            It follows you around and grows while you spend time and chat in
+            spaces.
           </p>
         </div>
         <fieldset className="grid grid-cols-3 gap-3">

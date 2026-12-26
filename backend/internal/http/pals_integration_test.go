@@ -4,13 +4,30 @@ package httpapi
 
 import (
 	"context"
+	"os"
 	"testing"
 
 	"github.com/itzraghavv/pixel-pals/backend/internal/activity"
 	"github.com/itzraghavv/pixel-pals/backend/internal/service"
 	"github.com/itzraghavv/pixel-pals/backend/internal/store"
 	"github.com/itzraghavv/pixel-pals/backend/internal/store/db"
+	"github.com/redis/go-redis/v9"
 )
+
+func testRedis(t *testing.T) *redis.Client {
+	t.Helper()
+	raw := os.Getenv("TEST_REDIS_URL")
+	if raw == "" {
+		t.Skip("TEST_REDIS_URL is required")
+	}
+	options, err := redis.ParseURL(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := redis.NewClient(options)
+	t.Cleanup(func() { _ = client.Close() })
+	return client
+}
 
 func TestPalAdoptionKeepsExperience(t *testing.T) {
 	client := testRedis(t)

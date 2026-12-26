@@ -16,11 +16,12 @@ func TestGridSpawnAndFootprints(t *testing.T) {
 	}
 	onlyFree := point{2, 1}
 	for range 100 {
-		if p, ok := g.spawn(func(point) bool { return false }); !ok || p != onlyFree {
+		if p, ok := g.spawn(); !ok || p != onlyFree {
 			t.Fatalf("spawn = %v, %v", p, ok)
 		}
 	}
-	if _, ok := g.spawn(func(p point) bool { return p == onlyFree }); ok {
-		t.Fatal("occupied tile was used")
+	full, _ := newGrid(db.Space{Width: 1, Height: 1}, []db.GetSpaceElementsRow{{Width: 1, Height: 1, Static: true}})
+	if _, ok := full.spawn(); ok {
+		t.Fatal("spawned in a full space")
 	}
 }

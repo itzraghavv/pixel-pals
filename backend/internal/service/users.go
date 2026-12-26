@@ -14,9 +14,6 @@ func (s *Service) Maps(ctx context.Context) ([]db.Map, error) { return s.Repo.Li
 func (s *Service) Spaces(ctx context.Context, uid string) ([]db.Space, error) {
 	return s.Repo.ListSpaces(ctx, uid)
 }
-func (s *Service) Metadata(ctx context.Context, ids []string) ([]db.BulkMetadataRow, error) {
-	return s.Repo.BulkMetadata(ctx, ids)
-}
 func (s *Service) SetAvatar(ctx context.Context, uid, id string) error {
 	a, e := s.Repo.GetAvatar(ctx, id)
 	if Missing(e) || e == nil && a.DeletedAt.Valid {

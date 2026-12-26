@@ -49,16 +49,10 @@ func (fixtureRepo) BulkMetadata(context.Context, []string) ([]db.BulkMetadataRow
 
 func (fixtureRepo) CreateChatMessages(context.Context, db.CreateChatMessagesParams) error { return nil }
 
-func (fixtureRepo) AddFocusSeconds(context.Context, db.AddFocusSecondsParams) error { return nil }
-
 func (fixtureRepo) GetPal(context.Context, string) (db.Pal, error)    { return db.Pal{}, pgx.ErrNoRows }
 func (fixtureRepo) AddPalXP(context.Context, db.AddPalXPParams) error { return nil }
 func (fixtureRepo) PetPal(context.Context, string) error              { return nil }
 func (fixtureRepo) FeedPal(context.Context, string) error             { return nil }
-
-func (fixtureRepo) ListChatMessages(context.Context, db.ListChatMessagesParams) ([]db.ListChatMessagesRow, error) {
-	return nil, nil
-}
 
 func (fixtureRepo) TrimChatMessages(context.Context, string) error { return nil }
 
@@ -69,7 +63,7 @@ func startFixture(t *testing.T) (*Server, string, auth.Tokens) {
 
 func startWithRepo(t *testing.T, repo Repository) (*Server, string, auth.Tokens) {
 	t.Helper()
-	return startWithOptions(t, repo, Options{Origins: []string{"http://localhost:3000"}, Compat: true, AllowOverlap: true})
+	return startWithOptions(t, repo, Options{Origins: []string{"http://localhost:3000"}})
 }
 
 func startWithOptions(t *testing.T, repo Repository, options Options) (*Server, string, auth.Tokens) {
@@ -132,14 +126,13 @@ func joinSocket(t *testing.T, url, token string) (*websocket.Conn, point) {
 	send(t, c, "join", map[string]string{"spaceId": "room", "token": token})
 	var joined struct {
 		Self  presence
-		Spawn *point
 		Users []presence
 	}
 	if err := json.Unmarshal(read(t, c, "space-joined"), &joined); err != nil ||
-		joined.Self.UserID == "" || joined.Spawn == nil || *joined.Spawn != joined.Self.point || joined.Users == nil {
+		joined.Self.UserID == "" || joined.Users == nil {
 		t.Fatalf("invalid join response: %+v (%v)", joined, err)
 	}
-	return c, *joined.Spawn
+	return c, joined.Self.point
 }
 
 func TestWebSocketMovement(t *testing.T) {

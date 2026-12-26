@@ -11,7 +11,6 @@ import (
 type Config struct {
 	Port, DatabaseURL, RedisURL, JWTSecret, Env                           string
 	Origins                                                               []string
-	Compat, AllowAdmin                                                    bool
 	S3Endpoint, S3Region, S3Bucket, S3AccessKey, S3SecretKey, S3PublicURL string
 }
 
@@ -21,11 +20,7 @@ func Load() (Config, error) {
 
 type RealtimeConfig struct {
 	Config
-	AllowOverlap    bool
 	ProximityRadius int
-	// The AI host is off unless HostKey is set.
-	HostKey, HostModel string
-	HostDailyLimit     int
 }
 
 func LoadRealtime() (RealtimeConfig, error) {
@@ -34,19 +29,9 @@ func LoadRealtime() (RealtimeConfig, error) {
 	if err != nil {
 		return c, err
 	}
-	c.AllowOverlap, err = strconv.ParseBool(env("ALLOW_TILE_OVERLAP", "true"))
-	if err != nil {
-		return c, fmt.Errorf("ALLOW_TILE_OVERLAP: %w", err)
-	}
 	c.ProximityRadius, err = strconv.Atoi(env("PROXIMITY_RADIUS", "3"))
 	if err != nil || c.ProximityRadius < 0 || c.ProximityRadius > 1000 {
 		return c, fmt.Errorf("PROXIMITY_RADIUS must be between 0 and 1000")
-	}
-	// Its own variable, so a key exported for another tool is never spent by accident.
-	c.HostKey, c.HostModel = strings.TrimSpace(os.Getenv("AI_HOST_API_KEY")), os.Getenv("AI_HOST_MODEL")
-	c.HostDailyLimit, err = strconv.Atoi(env("AI_HOST_DAILY_LIMIT", "100"))
-	if err != nil || c.HostDailyLimit < 0 {
-		return c, fmt.Errorf("AI_HOST_DAILY_LIMIT must be zero or more")
 	}
 	return c, nil
 }
@@ -69,16 +54,6 @@ func load(portKey, defaultPort string) (Config, error) {
 	c.Port = env(portKey, defaultPort)
 	c.DatabaseURL, c.RedisURL, c.JWTSecret = os.Getenv("DATABASE_URL"), os.Getenv("REDIS_URL"), os.Getenv("JWT_SECRET")
 	c.Env = env("APP_ENV", "production")
-	var err error
-	if c.Compat, err = strconv.ParseBool(env("COMPAT_V0", "false")); err != nil {
-		return c, fmt.Errorf("COMPAT_V0: %w", err)
-	}
-	if c.AllowAdmin, err = strconv.ParseBool(env("ALLOW_ADMIN_SIGNUP", "false")); err != nil {
-		return c, fmt.Errorf("ALLOW_ADMIN_SIGNUP: %w", err)
-	}
-	if c.AllowAdmin && c.Env != "development" {
-		return c, fmt.Errorf("ALLOW_ADMIN_SIGNUP requires APP_ENV=development")
-	}
 	if len(c.JWTSecret) < 32 {
 		return c, fmt.Errorf("JWT_SECRET must have at least 32 bytes")
 	}

@@ -1,13 +1,10 @@
 package httpapi
 
 import (
-	"encoding/json"
 	"github.com/go-chi/chi/v5"
 	"github.com/itzraghavv/pixel-pals/backend/internal/service"
 	"github.com/itzraghavv/pixel-pals/backend/internal/store/db"
-
 	"net/http"
-	"strings"
 )
 
 func avatarDTO(a db.Avatar) any {
@@ -140,64 +137,6 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 		avatar = avatarDTO(*a)
 	}
 	s.json(w, 200, map[string]any{"id": u.ID, "username": u.Username, "role": u.Role, "avatar": avatar})
-}
-func parseIDs(raw string) ([]string, error) {
-	bad := service.Fail(400, "INVALID_IDS", "ids must be a bracketed list of at most 100 IDs")
-	if len(raw) > 13000 || len(raw) < 2 || raw[0] != '[' || raw[len(raw)-1] != ']' {
-		return nil, bad
-	}
-	var ids []string
-	if strings.Contains(raw, "\"") {
-		if e := json.Unmarshal([]byte(raw), &ids); e != nil {
-			return nil, bad
-		}
-	} else {
-		body := strings.TrimSpace(raw[1 : len(raw)-1])
-		if body != "" {
-			ids = strings.Split(body, ",")
-		}
-	}
-	if len(ids) > 100 {
-		return nil, bad
-	}
-	for i, v := range ids {
-		v = strings.TrimSpace(v)
-		if len(v) == 0 || len(v) > 128 {
-			return nil, bad
-		}
-		for _, c := range v {
-			if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-' || c == '_') {
-				return nil, bad
-			}
-		}
-		ids[i] = v
-	}
-	if ids == nil {
-		ids = []string{}
-	}
-	return ids, nil
-}
-func (s *Server) bulkMetadata(w http.ResponseWriter, r *http.Request) {
-	values := r.URL.Query()["ids"]
-	if len(values) != 1 {
-		s.fail(w, service.Fail(400, "INVALID_IDS", "Expected one ids query parameter"))
-		return
-	}
-	ids, e := parseIDs(values[0])
-	if e != nil {
-		s.fail(w, e)
-		return
-	}
-	rows, e := s.Service.Metadata(r.Context(), ids)
-	if e != nil {
-		s.fail(w, e)
-		return
-	}
-	out := make([]any, 0, len(rows))
-	for _, v := range rows {
-		out = append(out, map[string]string{"userId": v.UserID, "imageUrl": v.ImageUrl})
-	}
-	s.json(w, 200, map[string]any{"avatars": out})
 }
 func (s *Server) upload(w http.ResponseWriter, r *http.Request) {
 	var in struct {
