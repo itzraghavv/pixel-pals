@@ -32,7 +32,8 @@ export function DeskOverlay({
   return (
     <>
       {isOwner && connected && !onDesk && (
-        <div className="absolute right-3 bottom-3 flex">
+        // Above the reaction buttons, which take two rows on narrow screens.
+        <div className="absolute right-3 bottom-28 flex sm:bottom-18">
           <Button onClick={() => session.placeDesk()}>Put a desk here</Button>
         </div>
       )}
@@ -52,7 +53,7 @@ function AtDesk({
   const [open, setOpen] = useState(false);
   if (!open)
     return (
-      <div className="absolute top-3 left-1/2 flex -translate-x-1/2">
+      <div className="absolute right-3 bottom-28 flex sm:bottom-18">
         <Button
           tone="primary"
           className="whitespace-nowrap"
