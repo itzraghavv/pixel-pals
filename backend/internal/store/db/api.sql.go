@@ -84,6 +84,22 @@ func (q *Queries) ConsumeRefresh(ctx context.Context, tokenHash string) (string,
 	return user_id, err
 }
 
+const countSpaceElement = `-- name: CountSpaceElement :one
+SELECT count(*) FROM space_elements WHERE space_id=$1 AND element_id=$2
+`
+
+type CountSpaceElementParams struct {
+	SpaceID   string
+	ElementID string
+}
+
+func (q *Queries) CountSpaceElement(ctx context.Context, arg CountSpaceElementParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countSpaceElement, arg.SpaceID, arg.ElementID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createAvatar = `-- name: CreateAvatar :exec
 INSERT INTO avatars(id,name,image_url) VALUES($1,$2,$3)
 `
@@ -886,22 +902,6 @@ type SetAvatarParams struct {
 func (q *Queries) SetAvatar(ctx context.Context, arg SetAvatarParams) error {
 	_, err := q.db.Exec(ctx, setAvatar, arg.ID, arg.AvatarID)
 	return err
-}
-
-const spaceUsesElement = `-- name: SpaceUsesElement :one
-SELECT EXISTS(SELECT 1 FROM space_elements WHERE space_id=$1 AND element_id=$2)
-`
-
-type SpaceUsesElementParams struct {
-	SpaceID   string
-	ElementID string
-}
-
-func (q *Queries) SpaceUsesElement(ctx context.Context, arg SpaceUsesElementParams) (bool, error) {
-	row := q.db.QueryRow(ctx, spaceUsesElement, arg.SpaceID, arg.ElementID)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
 }
 
 const trimChatMessages = `-- name: TrimChatMessages :exec

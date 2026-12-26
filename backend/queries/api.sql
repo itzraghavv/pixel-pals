@@ -28,8 +28,8 @@ INSERT INTO elements(id,width,height,static,image_url) VALUES($1,$2,$3,$4,$5);
 UPDATE elements SET image_url=$2 WHERE id=$1 AND deleted_at IS NULL;
 -- name: DeleteElement :execrows
 UPDATE elements SET deleted_at=now() WHERE id=$1 AND deleted_at IS NULL;
--- name: SpaceUsesElement :one
-SELECT EXISTS(SELECT 1 FROM space_elements WHERE space_id=$1 AND element_id=$2);
+-- name: CountSpaceElement :one
+SELECT count(*) FROM space_elements WHERE space_id=$1 AND element_id=$2;
 -- name: ListMaps :many
 SELECT * FROM maps ORDER BY id;
 -- name: GetMap :one
