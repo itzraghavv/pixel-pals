@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import {
   connection,
   createSpace,
@@ -7,6 +7,7 @@ import {
   person,
   tileOf,
   walkOneTile,
+  test,
 } from "./helpers";
 
 test("two people meet by invite, see each other move and chat", async ({

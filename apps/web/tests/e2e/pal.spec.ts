@@ -1,10 +1,11 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import {
   connection,
   createSpace,
   inviteLink,
   newPerson,
   person,
+  test,
 } from "./helpers";
 
 async function adopt(page: Page, name: string) {

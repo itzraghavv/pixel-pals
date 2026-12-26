@@ -1,4 +1,23 @@
-import { expect, type Browser, type Page } from "@playwright/test";
+import {
+  test as base,
+  expect,
+  type Browser,
+  type Page,
+} from "@playwright/test";
+
+/**
+ * Closes the contexts a test opened. The browser outlives the test, and every
+ * world left open keeps rendering, which slows later tests until they time out.
+ */
+export const test = base.extend<{ closeContexts: void }>({
+  closeContexts: [
+    async ({ browser }, use) => {
+      await use();
+      await Promise.all(browser.contexts().map((context) => context.close()));
+    },
+    { auto: true },
+  ],
+});
 
 export const PASSWORD = "correct-horse-battery";
 export const unique = (name: string) =>

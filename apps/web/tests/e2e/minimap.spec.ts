@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { createSpace, newPerson, tileOf } from "./helpers";
+import { expect } from "@playwright/test";
+import { createSpace, newPerson, tileOf, test } from "./helpers";
 
 test("the minimap walks you across the space and can be hidden", async ({
   browser,

@@ -1,8 +1,15 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import type * as LiveKit from "livekit-client";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { createSpace, inviteLink, newPerson, person, tileOf } from "./helpers";
+import {
+  createSpace,
+  inviteLink,
+  newPerson,
+  person,
+  tileOf,
+  test,
+} from "./helpers";
 
 test.use({
   permissions: ["camera", "microphone"],

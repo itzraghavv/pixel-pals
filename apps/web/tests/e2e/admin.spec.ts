@@ -1,6 +1,6 @@
 import path from "node:path";
-import { expect, test, type Page } from "@playwright/test";
-import { newPerson, unique } from "./helpers";
+import { expect, type Page } from "@playwright/test";
+import { newPerson, unique, test } from "./helpers";
 
 const asset = (file: string) =>
   path.join(import.meta.dirname, "../../public/assets", file);
