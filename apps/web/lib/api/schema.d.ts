@@ -449,6 +449,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/space/{id}/av-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Owner/member only. A LiveKit token, valid for 1 hour, to publish a camera and microphone in the room of this space. 503 AV_DISABLED when voice and video are not set up. Missing space: 404, or 400 with COMPAT_V0=true. */
+        post: operations["createAVToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/space/{id}/messages": {
         parameters: {
             query?: never;
@@ -1713,6 +1730,41 @@ export interface operations {
                 };
             };
             /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. Compatibility errors are documented per operation. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createAVToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description A ws or wss URL, or a path on the web origin. */
+                        url: string;
+                        token: string;
+                    };
+                };
+            };
+            /** @description Structured error */
             default: {
                 headers: {
                     [name: string]: unknown;

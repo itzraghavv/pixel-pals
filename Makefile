@@ -36,4 +36,5 @@ generate:
 	pnpm dlx openapi-typescript@7.6.1 backend/api/openapi.yaml -o apps/web/lib/api/schema.d.ts
 infra:
 	docker compose up -d --wait postgres redis storage
+	docker compose up -d livekit
 	docker compose up storage-init

@@ -56,6 +56,10 @@ func (fixtureRepo) AddPalXP(context.Context, db.AddPalXPParams) error { return n
 func (fixtureRepo) PetPal(context.Context, string) error              { return nil }
 func (fixtureRepo) FeedPal(context.Context, string) error             { return nil }
 
+func (fixtureRepo) ListChatMessages(context.Context, db.ListChatMessagesParams) ([]db.ListChatMessagesRow, error) {
+	return nil, nil
+}
+
 func (fixtureRepo) TrimChatMessages(context.Context, string) error { return nil }
 
 func startFixture(t *testing.T) (*Server, string, auth.Tokens) {

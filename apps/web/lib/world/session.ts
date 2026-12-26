@@ -2,7 +2,9 @@ import { createStore } from "zustand/vanilla";
 import type { ChatHistoryMessage, Space } from "../api/client";
 import { Emitter } from "../emitter";
 import { Desk, type DeskServerMessage, type DeskView } from "./desk";
+import { EMOTE_MS, type Emote } from "./emotes";
 import { focusTimer, type FocusAction, type FocusTimer } from "./focus";
+import { gamesFrom, type GameAction, type Games } from "./games";
 import {
   Grid,
   parseDimensions,
@@ -40,10 +42,13 @@ export type RoomState = {
   chatVisible: boolean;
   notice: string | null;
   focus: FocusTimer | null;
+  games: Games | null;
   recording: boolean;
   desks: DeskView[];
   /** The desk you are standing at, with its shared document. */
   desk: { id: string; users: string[]; doc: Desk } | null;
+  /** Reactions still showing. A repeat is a new object, so it can be shown again. */
+  emotes: Record<string, { emoji: Emote }>;
 };
 
 export type WorldEvents = {
@@ -80,9 +85,11 @@ export class WorldSession {
     chatVisible: false,
     notice: null,
     focus: null,
+    games: null,
     recording: false,
     desks: [],
     desk: null,
+    emotes: {},
   }));
   space: Space;
 
@@ -91,6 +98,10 @@ export class WorldSession {
   private readonly held: Direction[] = [];
   private tapped: Direction | null = null;
   private walk: Direction[] = [];
+  private readonly emoteTimers = new Map<
+    string,
+    ReturnType<typeof setTimeout>
+  >();
   private timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private readonly options: Options) {
@@ -113,6 +124,7 @@ export class WorldSession {
   stop(): void {
     this.halt();
     this.closeDesk();
+    this.clearEmotes();
     this.client.stop();
   }
 
@@ -170,6 +182,14 @@ export class WorldSession {
       type: "desk",
       payload: { action: "remove", id },
     });
+  }
+
+  play(action: GameAction): boolean {
+    return this.client.send({ type: "game", payload: action });
+  }
+
+  emote(emoji: Emote): boolean {
+    return this.client.send({ type: "emote", payload: { emoji } });
   }
 
   care(userId: string, action: PalCare): boolean {
@@ -232,13 +252,15 @@ export class WorldSession {
           players,
           nearby: [],
           notice: null,
-          // A running timer is sent right after this.
+          // A running timer and any games are sent right after this.
           focus: null,
+          games: null,
           recording: false,
           // Desks, if the space has any, are sent right after this too.
           desks: [],
         });
         this.closeDesk();
+        this.clearEmotes();
         this.events.emit("reset", undefined);
         void this.loadHistory();
         break;
@@ -268,6 +290,7 @@ export class WorldSession {
         const players = { ...state.players };
         delete players[message.payload.userId];
         this.store.setState({ players });
+        this.dropEmote(message.payload.userId);
         this.events.emit("left", message.payload.userId);
         break;
       }
@@ -280,8 +303,16 @@ export class WorldSession {
           this.store.setState({ unread: state.unread + 1 });
         }
         break;
+      case "emote":
+        this.showEmote(message.payload.userId, message.payload.emoji);
+        break;
       case "recording":
         this.store.setState({ recording: message.payload.enabled });
+        break;
+      case "games":
+        this.store.setState({
+          games: gamesFrom(message.payload, Date.now()),
+        });
         break;
       case "focus":
         this.store.setState({
@@ -363,6 +394,34 @@ export class WorldSession {
   private closeDesk(): void {
     this.store.getState().desk?.doc.close();
     this.store.setState({ desk: null });
+  }
+
+  private showEmote(userId: string, emoji: Emote): void {
+    if (!this.store.getState().players[userId]) return;
+    clearTimeout(this.emoteTimers.get(userId));
+    this.store.setState((state) => ({
+      emotes: { ...state.emotes, [userId]: { emoji } },
+    }));
+    this.emoteTimers.set(
+      userId,
+      setTimeout(() => this.dropEmote(userId), EMOTE_MS),
+    );
+  }
+
+  private dropEmote(userId: string): void {
+    clearTimeout(this.emoteTimers.get(userId));
+    this.emoteTimers.delete(userId);
+    this.store.setState((state) => {
+      const emotes = { ...state.emotes };
+      delete emotes[userId];
+      return { emotes };
+    });
+  }
+
+  private clearEmotes(): void {
+    this.emoteTimers.forEach(clearTimeout);
+    this.emoteTimers.clear();
+    this.store.setState({ emotes: {} });
   }
 
   private async loadHistory(): Promise<void> {
