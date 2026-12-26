@@ -66,9 +66,12 @@ test("the minimap leaves the world beside its button clickable", async ({
     .getByRole("button", { name: "Map", exact: true })
     .boundingBox())!;
   const before = await tileOf(page, username);
+  // You may have spawned on the tile under one spot, so take turns between two tiles.
+  const spots = [map.x + 10, button.x - 10];
+  let clicks = 0;
   // The world is drawn a moment after joining, so click until it answers.
   await expect(async () => {
-    await page.mouse.click(map.x + 10, button.y + button.height / 2);
+    await page.mouse.click(spots[clicks++ % 2]!, button.y + button.height / 2);
     await page.waitForTimeout(500);
     expect(await tileOf(page, username)).not.toEqual(before);
   }).toPass({ timeout: 10_000 });
