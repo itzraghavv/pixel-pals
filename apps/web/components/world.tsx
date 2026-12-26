@@ -241,6 +241,10 @@ function SidePanel({ session }: { session: WorldSession }) {
   useEffect(() => {
     session.setChatVisible(tab === "chat");
   }, [session, tab]);
+  const messageTo = useCallback((userId: string) => {
+    setRecipient(userId);
+    setTab("chat");
+  }, []);
   const tabClass =
     "min-h-11 border-b-3 border-ink font-display text-lg aria-selected:border-transparent aria-selected:bg-white not-aria-selected:bg-pond";
   return (
@@ -282,13 +286,7 @@ function SidePanel({ session }: { session: WorldSession }) {
         className="min-h-0"
       >
         {tab === "people" ? (
-          <PeoplePanel
-            session={session}
-            onMessage={(userId) => {
-              setRecipient(userId);
-              setTab("chat");
-            }}
-          />
+          <PeoplePanel session={session} onMessage={messageTo} />
         ) : (
           <ChatPanel
             session={session}
