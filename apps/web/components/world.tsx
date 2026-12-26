@@ -204,7 +204,7 @@ function RecordingControls({
           title={
             space.replayEnabled
               ? "Stops recording and erases what was recorded"
-              : "Keeps 24 hours of movement and space chat for members to watch"
+              : "Keeps up to 24 hours of movement and space chat for members to watch"
           }
           onClick={() => void toggle()}
           className="underline underline-offset-4"

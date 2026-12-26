@@ -16,6 +16,7 @@ import { Button } from "./ui";
 
 const SPEEDS = [1, 4, 16];
 const FRAME_MS = 100;
+const KEY_STEP_MS = 5000;
 const TILE = 32;
 
 const timeOfDay = (t: number) => new Date(t).toLocaleTimeString();
@@ -66,6 +67,7 @@ export function ReplayPlayer({
             // eslint-disable-next-line @next/next/no-img-element -- pixel art must not be resampled
             <img
               key={id}
+              crossOrigin="anonymous" // The map asks for the same picture this way.
               src={element.imageUrl}
               alt=""
               className="absolute max-w-none [image-rendering:pixelated]"
@@ -132,6 +134,18 @@ export function ReplayPlayer({
           onChange={(event) => {
             setPlaying(false);
             setPosition(Number(event.target.value));
+          }}
+          onKeyDown={(event) => {
+            const step = {
+              ArrowLeft: -KEY_STEP_MS,
+              ArrowDown: -KEY_STEP_MS,
+              ArrowRight: KEY_STEP_MS,
+              ArrowUp: KEY_STEP_MS,
+            }[event.key];
+            if (!step) return;
+            event.preventDefault();
+            setPlaying(false);
+            setPosition((now) => Math.min(length, Math.max(0, now + step)));
           }}
           className="min-w-48 flex-1"
         />

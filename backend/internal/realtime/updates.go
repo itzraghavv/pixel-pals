@@ -81,6 +81,10 @@ func (s *Server) refreshSpace(id string) error {
 			if r.focus.timer != nil {
 				r.stopFocus()
 			}
+			if r.replay.on && r.replay.erase != nil {
+				r.replay.erase()
+			}
+			r.replay.on = false
 			for id, p := range r.players {
 				r.departed(id)
 				p.client.stop(closeReason{closeMissing, "Space deleted"})

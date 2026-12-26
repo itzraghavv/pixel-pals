@@ -88,7 +88,8 @@ type Server struct {
 	connections sync.WaitGroup
 	roomWorkers sync.WaitGroup
 
-	tasks       tasks
+	tasks       *tasks
+	recordings  *tasks // apart, because footsteps are many and must not push out other records
 	chats       chan chatRecord
 	chatsDone   chan struct{}
 	chatMu      sync.Mutex
@@ -109,7 +110,7 @@ func NewServer(repo Repository, tokens auth.Tokens, options Options, log *slog.L
 	// Separate from ctx so queued messages survive the start of a shutdown.
 	s.chatCtx, s.cancelChats = context.WithCancel(context.Background())
 	go s.writeChats()
-	s.startTasks()
+	s.tasks, s.recordings = s.startTasks(), s.startTasks()
 	s.upgrader.HandshakeTimeout = writeTimeout
 	s.upgrader.CheckOrigin = func(r *http.Request) bool {
 		originsSent := r.Header.Values("Origin")
@@ -140,7 +141,11 @@ func (s *Server) Shutdown() {
 	s.roomWorkers.Wait()
 	s.drainOnce.Do(func() {
 		s.drainChats()
-		s.drainTasks()
+		var draining sync.WaitGroup
+		for _, t := range []*tasks{s.tasks, s.recordings} {
+			draining.Go(t.drain)
+		}
+		draining.Wait()
 	})
 }
 
@@ -588,9 +593,9 @@ func (s *Server) bindReplay(r *room, spaceID string) {
 		return
 	}
 	r.replay.append = func(event activity.ReplayEvent) {
-		s.later(func(ctx context.Context) error { return store.Append(ctx, spaceID, event) })
+		s.enqueue(s.recordings, func(ctx context.Context) error { return store.Append(ctx, spaceID, event) })
 	}
 	r.replay.erase = func() {
-		s.later(func(ctx context.Context) error { return store.Delete(ctx, spaceID) })
+		s.enqueue(s.recordings, func(ctx context.Context) error { return store.Delete(ctx, spaceID) })
 	}
 }

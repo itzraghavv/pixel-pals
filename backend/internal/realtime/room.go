@@ -198,6 +198,7 @@ func (r *room) join(c *client) error {
 
 	if old, exists := r.players[c.UserID]; exists {
 		old.client.stop(closeReason{closeReplaced, "Session replaced"})
+		r.recordLeave(c.UserID) // They may come back inside a private area, which is not recorded.
 	}
 	r.players[c.UserID] = participant{client: c, position: position, direction: "down"}
 	r.proximityDirty = true

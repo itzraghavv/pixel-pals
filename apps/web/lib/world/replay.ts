@@ -69,12 +69,30 @@ export function frameAt(events: ReplayEvent[], t: number): Frame {
   return { people: [...people.values()], chat: chat.slice(-CHAT_LINES) };
 }
 
+const placeOf = ({ x, y, dir }: components["schemas"]["ReplayUser"]) =>
+  `${x},${y},${dir || "down"}`;
+const describe = (positions: Map<string, string>) =>
+  JSON.stringify([...positions].sort(([a], [b]) => (a < b ? -1 : 1)));
+
 /** The stretches of time worth playing, so that empty hours can be skipped. */
 export type Span = { start: number; end: number };
 
 export function spansOf(events: ReplayEvent[]): Span[] {
   const spans: Span[] = [];
-  for (const { t } of events) {
+  let present: string | null = null;
+  const positions = new Map<string, string>();
+  for (const { type, t, user, users } of events) {
+    if (type === "snapshot") {
+      // Someone who leaves a tab open is recorded every minute without anything happening.
+      positions.clear();
+      for (const each of users ?? []) positions.set(each.userId, placeOf(each));
+      if (describe(positions) === present) continue;
+    } else if (user && type === "leave") {
+      positions.delete(user.userId);
+    } else if (user && type !== "chat") {
+      positions.set(user.userId, placeOf(user));
+    }
+    present = describe(positions);
     const span = spans.at(-1);
     if (span && t - span.end <= QUIET_MS) span.end = t;
     else spans.push({ start: t, end: t });
