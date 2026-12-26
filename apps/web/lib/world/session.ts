@@ -260,6 +260,8 @@ export class WorldSession {
         this.store.setState({ nearby: message.payload.peers });
         break;
       case "chat":
+        // The AI host greets again after a reconnect. Keep the first greeting.
+        if (isWelcome(message.payload) && state.messages.some(isWelcome)) break;
         this.addMessages([message.payload]);
         if (!state.chatVisible && message.payload.userId !== state.selfId) {
           this.store.setState({ unread: state.unread + 1 });
@@ -329,6 +331,8 @@ export function mergeMessages(
   );
   return [...byId.values()].sort((a, b) => (a.id < b.id ? -1 : 1)).slice(-500);
 }
+
+const isWelcome = (message: ChatMessage) => message.id.endsWith("-welcome");
 
 const facing = (user: Presence): Player => ({
   ...user,

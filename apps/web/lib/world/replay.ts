@@ -10,7 +10,13 @@ export type Ghost = {
   y: number;
   dir: Direction;
 };
-export type Line = { id: string; t: number; username: string; text: string };
+export type Line = {
+  id: string;
+  t: number;
+  userId: string;
+  username: string;
+  text: string;
+};
 export type Frame = { people: Ghost[]; chat: Line[] };
 
 /** An occupied room records a snapshot every minute, so a longer silence means empty. */
@@ -60,6 +66,7 @@ export function frameAt(events: ReplayEvent[], t: number): Frame {
       chat.push({
         id: event.id,
         t: event.t,
+        userId: user.userId,
         username: user.username ?? "",
         text: event.text ?? "",
       });

@@ -3,7 +3,7 @@
 import { memo, useEffect, useRef, type FormEvent } from "react";
 import { useStore } from "zustand";
 import { useShallow } from "zustand/react/shallow";
-import { splitLinks } from "@/lib/links";
+import { HOST_ID, messageParts } from "@/lib/links";
 import type { ChatMessage } from "@/lib/world/realtime";
 import type { WorldSession } from "@/lib/world/session";
 import { Button } from "./ui";
@@ -181,6 +181,9 @@ const Message = memo(function Message({
         <span className="font-semibold wrap-anywhere">
           {isSelf ? "You" : message.username}
         </span>
+        {message.userId === HOST_ID && (
+          <span className="bg-butter px-1.5 text-sm">AI</span>
+        )}
         {scope && <span className="bg-butter px-1.5 text-sm">{scope}</span>}
         <time dateTime={message.ts} className="text-sm text-slate">
           {new Date(message.ts).toLocaleTimeString([], {
@@ -190,7 +193,7 @@ const Message = memo(function Message({
         </time>
       </p>
       <p className="whitespace-pre-wrap wrap-anywhere">
-        {splitLinks(message.text).map((part, index) =>
+        {messageParts(message).map((part, index) =>
           part.href ? (
             <a
               key={index}

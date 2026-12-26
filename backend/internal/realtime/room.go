@@ -103,6 +103,8 @@ type room struct {
 	focus     roomFocus
 	replay    roomReplay
 	now       func() time.Time
+	// host greets newcomers; hostBusy allows one AI host answer at a time.
+	host, hostBusy bool
 }
 
 func newRoom(compat bool) *room {
@@ -217,6 +219,9 @@ func (r *room) join(c *client) error {
 	}
 	if r.focus.timer != nil {
 		r.send(c, message{"focus", r.focusState()})
+	}
+	if r.host {
+		r.hostGreet(c)
 	}
 	return nil
 }

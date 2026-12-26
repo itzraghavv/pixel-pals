@@ -23,6 +23,9 @@ type RealtimeConfig struct {
 	Config
 	AllowOverlap    bool
 	ProximityRadius int
+	// The AI host is off unless HostKey is set.
+	HostKey, HostModel string
+	HostDailyLimit     int
 }
 
 func LoadRealtime() (RealtimeConfig, error) {
@@ -38,6 +41,12 @@ func LoadRealtime() (RealtimeConfig, error) {
 	c.ProximityRadius, err = strconv.Atoi(env("PROXIMITY_RADIUS", "3"))
 	if err != nil || c.ProximityRadius < 0 || c.ProximityRadius > 1000 {
 		return c, fmt.Errorf("PROXIMITY_RADIUS must be between 0 and 1000")
+	}
+	// Its own variable, so a key exported for another tool is never spent by accident.
+	c.HostKey, c.HostModel = strings.TrimSpace(os.Getenv("AI_HOST_API_KEY")), os.Getenv("AI_HOST_MODEL")
+	c.HostDailyLimit, err = strconv.Atoi(env("AI_HOST_DAILY_LIMIT", "100"))
+	if err != nil || c.HostDailyLimit < 0 {
+		return c, fmt.Errorf("AI_HOST_DAILY_LIMIT must be zero or more")
 	}
 	return c, nil
 }

@@ -1,6 +1,21 @@
+/** The AI room host. People have UUIDs, so nobody can take this ID. */
+export const HOST_ID = "ai-host";
+
+type Part = { text: string; href?: string };
+
+/** The AI host can be talked into repeating an address, so its links stay plain text. */
+export function messageParts(message: {
+  userId: string;
+  text: string;
+}): Part[] {
+  return message.userId === HOST_ID
+    ? [{ text: message.text }]
+    : splitLinks(message.text);
+}
+
 /** Splits text into plain parts and http(s) links, leaving trailing punctuation outside. */
-export function splitLinks(text: string): { text: string; href?: string }[] {
-  const parts: { text: string; href?: string }[] = [];
+export function splitLinks(text: string): Part[] {
+  const parts: Part[] = [];
   let end = 0;
   for (const match of text.matchAll(/https?:\/\/[^\s<>"]+/gi)) {
     const url = trimUrl(match[0]);
