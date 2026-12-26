@@ -13,6 +13,7 @@ type metrics struct {
 	rooms       prometheus.Gauge
 	in, out     prometheus.Counter
 	broadcast   prometheus.Histogram
+	chatLost    prometheus.Counter
 	handler     http.Handler
 }
 
@@ -34,9 +35,12 @@ func newMetrics() *metrics {
 			Name: "realtime_broadcast_seconds", Help: "Time spent encoding and queuing a room broadcast.",
 			Buckets: []float64{0.0001, 0.0005, 0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5},
 		}),
+		chatLost: prometheus.NewCounter(prometheus.CounterOpts{
+			Name: "realtime_chat_history_lost_total", Help: "Chat messages delivered live but not saved to history.",
+		}),
 		handler: promhttp.HandlerFor(registry, promhttp.HandlerOpts{}),
 	}
-	registry.MustRegister(m.connections, m.rooms, messages, m.broadcast, collectors.NewGoCollector())
+	registry.MustRegister(m.connections, m.rooms, messages, m.broadcast, m.chatLost, collectors.NewGoCollector())
 	return m
 }
 

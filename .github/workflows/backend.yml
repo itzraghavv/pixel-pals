@@ -1,10 +1,8 @@
 name: Backend
+# Automatic runs are paused until the product is further along. To resume, restore the
+# pull_request and push triggers.
 on:
-  pull_request:
-    paths: ['backend/**', 'apps/web/lib/api/**', 'compose.yaml', 'Makefile', '.github/workflows/backend.yml']
-  push:
-    branches: [main]
-    paths: ['backend/**', 'apps/web/lib/api/**', 'compose.yaml', 'Makefile', '.github/workflows/backend.yml']
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:

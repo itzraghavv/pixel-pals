@@ -25,15 +25,3 @@ func (b *bucket) allow(now time.Time) bool {
 	b.credit -= b.interval
 	return true
 }
-
-func (r *room) chat(c *client, text string) {
-	player, exists := r.players[c.UserID]
-	if !exists || player.client != c {
-		return
-	}
-	r.broadcast("", message{"chat", struct {
-		UserID string    `json:"userId"`
-		Text   string    `json:"text"`
-		Time   time.Time `json:"ts"`
-	}{c.UserID, text, time.Now().UTC()}})
-}
