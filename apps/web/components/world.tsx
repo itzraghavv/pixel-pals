@@ -135,7 +135,7 @@ export function World({ space, reload }: { space: Space; reload: () => void }) {
         )}
         <StatusPill status={status} />
       </header>
-      <main className="relative min-h-0 min-w-0">
+      <main className="relative min-h-0 min-w-0 [container-type:size]">
         <div
           ref={stage}
           role="img"
@@ -156,8 +156,8 @@ export function World({ space, reload }: { space: Space; reload: () => void }) {
             +
           </Button>
         </div>
-        <EmoteBar session={session} />
         <Minimap session={session} view={view} />
+        <EmoteBar session={session} />
         {status === "closed" && endReason && (
           <Ended reason={endReason} onRejoin={() => session.start()} />
         )}

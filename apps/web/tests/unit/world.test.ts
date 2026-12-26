@@ -247,6 +247,16 @@ test("the AI host's greeting is kept once across reconnects", () => {
   expect(state().unread).toBe(2);
 });
 
+test("a reaction shows for three seconds, counted from the newest one", async () => {
+  socket().receive("emote", { userId: "other", emoji: "👋" });
+  await vi.advanceTimersByTimeAsync(2_000);
+  socket().receive("emote", { userId: "other", emoji: "🎉" });
+  await vi.advanceTimersByTimeAsync(2_999);
+  expect(state().emotes.other?.emoji).toBe("🎉");
+  await vi.advanceTimersByTimeAsync(1);
+  expect(state().emotes.other).toBeUndefined();
+});
+
 test("history and live messages merge by id in order", () => {
   expect(
     mergeMessages([chat("2"), chat("3")], [chat("1"), chat("2")]).map(
