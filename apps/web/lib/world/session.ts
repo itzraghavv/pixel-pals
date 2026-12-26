@@ -42,6 +42,7 @@ export type RoomState = {
   notice: string | null;
   focus: FocusTimer | null;
   games: Games | null;
+  gameNotice: string | null;
   recording: boolean;
   /** Reactions still showing. A repeat is a new object, so it can be shown again. */
   emotes: Record<string, { emoji: Emote }>;
@@ -82,6 +83,7 @@ export class WorldSession {
     notice: null,
     focus: null,
     games: null,
+    gameNotice: null,
     recording: false,
     emotes: {},
   }));
@@ -167,6 +169,7 @@ export class WorldSession {
   }
 
   play(action: GameAction): boolean {
+    this.store.setState({ gameNotice: null });
     return this.client.send({ type: "game", payload: action });
   }
 
@@ -237,6 +240,7 @@ export class WorldSession {
           // A running timer and any games are sent right after this.
           focus: null,
           games: null,
+          gameNotice: null,
           recording: false,
         });
         this.clearEmotes();
@@ -316,6 +320,9 @@ export class WorldSession {
         break;
       case "error":
         // Fatal errors also close the socket, which reports them through the status.
+        if (message.payload.code === "game-refused") {
+          this.store.setState({ gameNotice: message.payload.message });
+        }
         if (message.payload.code === "recipient-unavailable") {
           this.store.setState({
             notice:

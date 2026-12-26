@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useStore } from "zustand";
 import {
   markOf,
+  secondsAsIt,
   secondsLeft,
   withinReach,
   type Games,
@@ -35,6 +36,7 @@ export function GamesPanel({
     session.store,
     (state) => state.status === "connected",
   );
+  const notice = useStore(session.store, (state) => state.gameNotice);
   const self = selfId ? players[selfId] : undefined;
   if (!self) return null;
   const shared: Shared = {
@@ -47,6 +49,11 @@ export function GamesPanel({
   const ownsTable = games?.stations.some((s) => s.ownerId === self.userId);
   return (
     <div className="grid h-full content-start gap-4 overflow-y-auto p-4">
+      {notice && (
+        <p role="alert" className="bg-butter px-3 py-2">
+          {notice}
+        </p>
+      )}
       <TagCard {...shared} tag={games?.tag ?? null} />
       {games?.stations.map((station) => (
         <StationCard
@@ -78,7 +85,8 @@ export function GamesPanel({
   );
 }
 
-function useSecondsLeft(endsAt: number | null): number | null {
+/** The current time, refreshed while something is counting down. */
+function useNow(endsAt: number | null): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!endsAt) return;
@@ -86,7 +94,7 @@ function useSecondsLeft(endsAt: number | null): number | null {
     const id = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(id);
   }, [endsAt]);
-  return endsAt ? secondsLeft(endsAt, now) : null;
+  return now;
 }
 
 const winnersText = (winners: string[], name: Shared["name"]) => {
@@ -104,7 +112,8 @@ function TagCard({
   disabled,
   tag,
 }: Shared & { tag: Games["tag"] }) {
-  const left = useSecondsLeft(tag?.endsAt ?? null);
+  const now = useNow(tag?.endsAt ?? null);
+  const left = tag?.endsAt ? secondsLeft(tag.endsAt, now) : null;
   const joined = Boolean(tag?.players.includes(self.userId));
   const act = (action: "sit" | "leave" | "start") =>
     session.play({ action, game: "tag" });
@@ -134,7 +143,7 @@ function TagCard({
               <span className="min-w-0 flex-1 truncate">{name(id)}</span>
               {tag.status !== "waiting" && (
                 <span className="tabular-nums">
-                  {Math.round(tag.seconds[id] ?? 0)}s as it
+                  {Math.round(secondsAsIt(tag, id, now))}s as it
                 </span>
               )}
             </li>
@@ -173,7 +182,8 @@ function TagCard({
 
 function StationCard(props: Shared & { station: Station; removable: boolean }) {
   const { session, self, name, disabled, station, removable } = props;
-  const left = useSecondsLeft(station.endsAt);
+  const now = useNow(station.endsAt);
+  const left = station.endsAt ? secondsLeft(station.endsAt, now) : null;
   const { id, kind, players, status } = station;
   const seated = players.includes(self.userId);
   const near = withinReach(self, station);
@@ -332,7 +342,9 @@ function Quiz({
                 type="button"
                 disabled={disabled || !canAnswer}
                 aria-pressed={
-                  picked?.number === question.number && picked.choice === index
+                  answered.includes(self.userId) &&
+                  picked?.number === question.number &&
+                  picked.choice === index
                 }
                 onClick={() => {
                   setPicked({ number: question.number, choice: index });
