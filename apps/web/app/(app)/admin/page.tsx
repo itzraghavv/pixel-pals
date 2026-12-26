@@ -57,6 +57,7 @@ export default function Catalogue() {
               <DeleteItem
                 kind="avatar"
                 label={avatar.name}
+                picture={<AvatarImage url={avatar.imageUrl} size={64} />}
                 queryKey="avatars"
                 remove={() => api.deleteAvatar(avatar.id)}
               >
@@ -257,6 +258,7 @@ function ElementItem({ element }: { element: Element }) {
     <li className="grid w-32 content-between justify-items-center gap-2 text-center text-sm">
       {/* eslint-disable-next-line @next/next/no-img-element -- pixel art must not be resampled */}
       <img
+        crossOrigin="anonymous" // The map asks for the same picture this way.
         src={element.imageUrl}
         alt=""
         className="h-16 max-w-full object-contain"
@@ -280,10 +282,20 @@ function ElementItem({ element }: { element: Element }) {
       <DeleteItem
         kind="element"
         label={label}
+        picture={
+          // eslint-disable-next-line @next/next/no-img-element -- pixel art must not be resampled
+          <img
+            crossOrigin="anonymous"
+            src={element.imageUrl}
+            alt=""
+            className="max-h-32 max-w-full justify-self-start"
+          />
+        }
         queryKey="elements"
         remove={() => api.deleteElement(element.id)}
       >
         Maps and spaces already using it keep it, but it cannot be placed again.
+        Its image can no longer be replaced either, so fix a bad one first.
       </DeleteItem>
       <ErrorNote error={replace.error} />
     </li>
@@ -293,6 +305,7 @@ function ElementItem({ element }: { element: Element }) {
 type DeleteItemProps = {
   kind: "avatar" | "element";
   label: string;
+  picture: ReactNode;
   queryKey: string;
   remove: () => Promise<unknown>;
   children: ReactNode;
@@ -301,6 +314,7 @@ type DeleteItemProps = {
 function DeleteItem({
   kind,
   label,
+  picture,
   queryKey,
   remove,
   children,
@@ -327,7 +341,13 @@ function DeleteItem({
       >
         Delete<span className="sr-only"> {label}</span>
       </button>
-      <Dialog title={`Delete ${label}?`} open={open} onClose={close}>
+      <Dialog
+        title={`Delete ${label}?`}
+        open={open}
+        onClose={close}
+        busy={mutation.isPending}
+      >
+        {picture}
         <p>{children} This cannot be undone.</p>
         <ErrorNote error={mutation.error} />
         <div className="flex gap-3">
@@ -338,7 +358,9 @@ function DeleteItem({
           >
             Delete {kind}
           </Button>
-          <Button onClick={close}>Keep {kind}</Button>
+          <Button disabled={mutation.isPending} onClick={close}>
+            Keep {kind}
+          </Button>
         </div>
       </Dialog>
     </>

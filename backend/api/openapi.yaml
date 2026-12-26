@@ -1395,7 +1395,12 @@ components:
       properties:
         id: *id002
         name: *id001
-        imageUrl: *id003
+        imageUrl: &picture
+          type: string
+          description: A full http(s) address, or a path on the web app's own origin.
+          format: uri-reference
+          pattern: ^(https?://|/)
+          maxLength: 2048
       required:
       - id
       - name
@@ -1427,7 +1432,7 @@ components:
           maximum: 1000
         static: &id007
           type: boolean
-        imageUrl: *id003
+        imageUrl: *picture
       required:
       - id
       - width

@@ -43,7 +43,11 @@ func TestAIHost(t *testing.T) {
 	defer cancel()
 	today := "aihost:calls:" + time.Now().UTC().Format(time.DateOnly)
 	clear := func() {
-		if err := redisClient.Del(ctx, today, "aihost:user:host-owner", "aihost:user:u1", "aihost:user:u2", "aihost:user:u3").Err(); err != nil {
+		keys := []string{today}
+		for _, user := range []string{"host-owner", "u1", "u2", "u3"} {
+			keys = append(keys, "aihost:user:"+user, today+":"+user)
+		}
+		if err := redisClient.Del(ctx, keys...).Err(); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -67,6 +71,23 @@ func TestAIHost(t *testing.T) {
 	// A refused claim does not start a cooldown.
 	if redisClient.Exists(ctx, "aihost:user:u3").Val() != 0 {
 		t.Fatal("a spent budget started a cooldown")
+	}
+	clear()
+
+	// One person cannot use up everyone's answers.
+	budget.Daily = 100
+	for i := range activity.HostPersonDaily + 1 {
+		want := activity.HostAllowed
+		if i == activity.HostPersonDaily {
+			want = activity.HostPersonSpent
+		}
+		if got, err := budget.Claim(ctx, "u1"); err != nil || got != want {
+			t.Fatalf("question %d: %v %v, want %v", i+1, got, err, want)
+		}
+		redisClient.Del(ctx, "aihost:user:u1") // Skip the cooldown.
+	}
+	if got, err := budget.Claim(ctx, "u2"); err != nil || got != activity.HostAllowed {
+		t.Fatalf("someone else: %v %v", got, err)
 	}
 	clear()
 

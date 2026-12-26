@@ -83,6 +83,11 @@ export function World({ space, reload }: { space: Space; reload: () => void }) {
       Boolean(
         target.closest("input, textarea, select, [contenteditable], dialog"),
       );
+    // Arrow keys scroll the message list while it has the focus.
+    const scrolls = ({ code, target }: KeyboardEvent) =>
+      code.startsWith("Arrow") &&
+      target instanceof HTMLElement &&
+      Boolean(target.closest("[role=log]"));
     const down = (event: KeyboardEvent) => {
       const direction = KEYS[event.code];
       if (
@@ -90,7 +95,8 @@ export function World({ space, reload }: { space: Space; reload: () => void }) {
         event.ctrlKey ||
         event.metaKey ||
         event.altKey ||
-        isTyping(event.target)
+        isTyping(event.target) ||
+        scrolls(event)
       )
         return;
       event.preventDefault();
@@ -131,7 +137,7 @@ export function World({ space, reload }: { space: Space; reload: () => void }) {
         )}
         <StatusPill status={status} />
       </header>
-      <main className="relative min-h-0 min-w-0">
+      <main className="relative min-h-0 min-w-0 [container-type:size]">
         <div
           ref={stage}
           role="img"
@@ -152,9 +158,9 @@ export function World({ space, reload }: { space: Space; reload: () => void }) {
             +
           </Button>
         </div>
-        <EmoteBar session={session} />
         <Minimap session={session} view={view} />
         <CallDock session={session} />
+        <EmoteBar session={session} />
         {status === "closed" && endReason && (
           <Ended reason={endReason} onRejoin={() => session.start()} />
         )}
@@ -206,7 +212,7 @@ function RecordingControls({
           title={
             space.replayEnabled
               ? "Stops recording and erases what was recorded"
-              : "Keeps 24 hours of movement and space chat for members to watch"
+              : "Keeps up to 24 hours of movement and space chat for members to watch"
           }
           onClick={() => void toggle()}
           className="underline underline-offset-4"
@@ -292,6 +298,7 @@ function SidePanel({
     "people",
   );
   const [recipient, setRecipient] = useState("space");
+  const [draft, setDraft] = useState("");
   const count = useStore(
     session.store,
     (state) => Object.keys(state.players).length,
@@ -379,6 +386,8 @@ function SidePanel({
             session={session}
             recipient={recipient}
             onRecipient={setRecipient}
+            draft={draft}
+            onDraft={setDraft}
           />
         )}
       </div>
