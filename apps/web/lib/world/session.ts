@@ -105,6 +105,8 @@ export class WorldSession {
     ReturnType<typeof setTimeout>
   >();
   private timer: ReturnType<typeof setTimeout> | undefined;
+  /** The desk open when the connection dropped, which may hold unsent changes. */
+  private lostDesk: { id: string; contents: Uint8Array } | null = null;
 
   constructor(private readonly options: Options) {
     this.space = options.space;
@@ -269,6 +271,10 @@ export class WorldSession {
           // Desks, if the space has any, are sent right after this too.
           desks: [],
         });
+        if (state.desk) {
+          const { id, doc } = state.desk;
+          this.lostDesk = { id, contents: doc.contents() };
+        }
         this.closeDesk();
         this.clearEmotes();
         this.events.emit("reset", undefined);
@@ -383,6 +389,10 @@ export class WorldSession {
       const user = { userId: self.userId, name: self.username };
       const doc = new Desk(id, updates, user, (out) => this.client.send(out));
       this.store.setState({ desk: { id, users: [self.userId], doc } });
+      if (this.lostDesk?.id === id) {
+        doc.recover(this.lostDesk.contents);
+        this.lostDesk = null;
+      }
       return;
     }
     const { desk } = this.store.getState();

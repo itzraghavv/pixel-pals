@@ -129,7 +129,7 @@ func (r *room) run(ctx context.Context, idle time.Duration) {
 		select {
 		case <-ctx.Done():
 			r.recordAllFocus()
-			r.saveDesks()
+			r.saveDesksNow()
 			if len(r.players) > 0 {
 				r.record(activity.ReplayEvent{Type: "snapshot"})
 			}
@@ -139,6 +139,10 @@ func (r *room) run(ctx context.Context, idle time.Duration) {
 			}
 			return
 		case <-timer.C:
+			if r.unsavedDesks() {
+				timer.Reset(idle)
+				continue
+			}
 			return
 		case <-ticker.C:
 			r.tickFocus()

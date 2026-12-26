@@ -1,8 +1,9 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useStore } from "zustand";
+import { MAX_DESKS } from "@/lib/world/desk";
 import type { WorldSession } from "@/lib/world/session";
 import { Button } from "./ui";
 
@@ -21,6 +22,10 @@ export function DeskOverlay({
   isOwner: boolean;
 }) {
   const desk = useStore(session.store, (state) => state.desk);
+  const full = useStore(
+    session.store,
+    (state) => state.desks.length >= MAX_DESKS,
+  );
   const onDesk = useStore(session.store, (state) => {
     const self = state.selfId ? state.players[state.selfId] : undefined;
     return state.desks.some((d) => d.x === self?.x && d.y === self?.y);
@@ -29,31 +34,41 @@ export function DeskOverlay({
     session.store,
     (state) => state.status === "connected",
   );
+  const place = isOwner && connected && !onDesk && (
+    <Button disabled={full} onClick={() => session.placeDesk()}>
+      {full ? `This space has ${MAX_DESKS} desks, the most` : "Put a desk here"}
+    </Button>
+  );
+  if (!desk) return <Actions>{place}</Actions>;
   return (
-    <>
-      {isOwner && connected && !onDesk && (
-        // Above the reaction buttons, which take two rows on narrow screens.
-        <div className="absolute right-3 bottom-28 flex sm:bottom-18">
-          <Button onClick={() => session.placeDesk()}>Put a desk here</Button>
-        </div>
-      )}
-      {desk && <AtDesk key={desk.id} session={session} isOwner={isOwner} />}
-    </>
+    <AtDesk key={desk.id} session={session} isOwner={isOwner} place={place} />
+  );
+}
+
+/** Above the reaction buttons, which take two rows on narrow screens. */
+function Actions({ children }: { children: ReactNode }) {
+  return (
+    <div className="pointer-events-none absolute right-3 bottom-28 left-3 flex flex-wrap justify-end gap-2 *:pointer-events-auto sm:bottom-18">
+      {children}
+    </div>
   );
 }
 
 function AtDesk({
   session,
   isOwner,
+  place,
 }: {
   session: WorldSession;
   isOwner: boolean;
+  place: ReactNode;
 }) {
   const desk = useStore(session.store, (state) => state.desk)!;
   const [open, setOpen] = useState(false);
   if (!open)
     return (
-      <div className="absolute right-3 bottom-28 flex sm:bottom-18">
+      <Actions>
+        {place}
         <Button
           tone="primary"
           className="whitespace-nowrap"
@@ -64,7 +79,7 @@ function AtDesk({
         >
           Open the desk editor
         </Button>
-      </div>
+      </Actions>
     );
   return (
     <DeskEditor

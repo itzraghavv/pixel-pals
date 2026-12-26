@@ -168,27 +168,6 @@ func (q *Queries) CreateChatMessages(ctx context.Context, arg CreateChatMessages
 	return err
 }
 
-const createDesk = `-- name: CreateDesk :exec
-INSERT INTO desks (id, space_id, x, y) VALUES ($1, $2, $3, $4)
-`
-
-type CreateDeskParams struct {
-	ID      string
-	SpaceID string
-	X       int32
-	Y       int32
-}
-
-func (q *Queries) CreateDesk(ctx context.Context, arg CreateDeskParams) error {
-	_, err := q.db.Exec(ctx, createDesk,
-		arg.ID,
-		arg.SpaceID,
-		arg.X,
-		arg.Y,
-	)
-	return err
-}
-
 const createElement = `-- name: CreateElement :exec
 INSERT INTO elements(id,width,height,static,image_url) VALUES($1,$2,$3,$4,$5)
 `
@@ -1060,16 +1039,26 @@ func (q *Queries) RevokeRefresh(ctx context.Context, tokenHash string) error {
 }
 
 const saveDesk = `-- name: SaveDesk :exec
-UPDATE desks SET updates = $2 WHERE id = $1
+INSERT INTO desks (id, space_id, x, y, updates) VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (id) DO UPDATE SET updates = excluded.updates
 `
 
 type SaveDeskParams struct {
 	ID      string
+	SpaceID string
+	X       int32
+	Y       int32
 	Updates [][]byte
 }
 
 func (q *Queries) SaveDesk(ctx context.Context, arg SaveDeskParams) error {
-	_, err := q.db.Exec(ctx, saveDesk, arg.ID, arg.Updates)
+	_, err := q.db.Exec(ctx, saveDesk,
+		arg.ID,
+		arg.SpaceID,
+		arg.X,
+		arg.Y,
+		arg.Updates,
+	)
 	return err
 }
 

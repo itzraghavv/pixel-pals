@@ -19,7 +19,6 @@ type Querier interface {
 	CountSpaceElement(ctx context.Context, arg CountSpaceElementParams) (int64, error)
 	CreateAvatar(ctx context.Context, arg CreateAvatarParams) error
 	CreateChatMessages(ctx context.Context, arg CreateChatMessagesParams) error
-	CreateDesk(ctx context.Context, arg CreateDeskParams) error
 	CreateElement(ctx context.Context, arg CreateElementParams) error
 	CreateInvite(ctx context.Context, arg CreateInviteParams) error
 	CreateMap(ctx context.Context, arg CreateMapParams) error

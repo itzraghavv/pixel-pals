@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -23,6 +24,7 @@ const (
 	pongTimeout  = 45 * time.Second
 	writeTimeout = 5 * time.Second
 	roomIdle     = 60 * time.Second
+	readLimit    = 8 << 10
 
 	focusLoadTimeout = 500 * time.Millisecond
 )
@@ -197,7 +199,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		<-done
 	}()
 
-	conn.SetReadLimit(8192)
+	conn.SetReadLimit(readLimit)
 	deadline := time.Now().Add(joinTimeout)
 	_ = conn.SetReadDeadline(deadline)
 	var first inbound
@@ -251,7 +253,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		if err != nil {
 			return
 		}
-		if !ok {
+		// Only desk documents need more than this.
+		if !ok || len(msg.Payload) > readLimit && !strings.HasPrefix(msg.Type, "desk-") {
 			continue
 		}
 		switch msg.Type {

@@ -43,20 +43,30 @@ export function DeskEditor({
     () => desk.doc.onLanguage(() => setLanguage(desk.doc.language)),
     [desk.doc],
   );
+  const connected = useStore(
+    session.store,
+    (state) => state.status === "connected",
+  );
   const people = desk.users.map((id) => players[id]?.username).filter(Boolean);
   return (
     <section
       aria-label="Desk editor"
       // Keys used in here must not walk the avatar away from the desk.
       onKeyDown={(event) => event.stopPropagation()}
-      className="absolute inset-0 grid grid-rows-[auto_minmax(0,1fr)] bg-white"
+      // Starts below the call, so that muting never means closing the editor.
+      className="absolute inset-x-0 top-(--call-height,0px) bottom-0 grid grid-rows-[auto_minmax(0,1fr)] bg-white"
     >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b-3 border-ink px-3 py-1">
-        <p className="mr-auto">At this desk: {people.join(", ")}</p>
+        <p role="status" className="mr-auto">
+          {connected
+            ? `At this desk: ${people.join(", ")}`
+            : "Connection lost. You can type again once you are back."}
+        </p>
         <label className="flex items-center gap-2">
           Language
           <select
             value={language}
+            disabled={!connected}
             onChange={(event) =>
               desk.doc.setLanguage(event.target.value as Language)
             }
@@ -72,6 +82,7 @@ export function DeskEditor({
         {isOwner && (
           <Button
             tone={removing ? "danger" : "plain"}
+            disabled={!connected}
             onClick={() =>
               removing ? session.removeDesk(desk.id) : setRemoving(true)
             }
@@ -81,15 +92,25 @@ export function DeskEditor({
         )}
         <Button onClick={onClose}>Close</Button>
       </div>
-      <Code desk={desk.doc} language={language} />
+      <Code desk={desk.doc} language={language} locked={!connected} />
     </section>
   );
 }
 
-function Code({ desk, language }: { desk: Desk; language: Language }) {
+function Code({
+  desk,
+  language,
+  locked,
+}: {
+  desk: Desk;
+  language: Language;
+  /** Typing now would be lost, because nothing can be sent. */
+  locked: boolean;
+}) {
   const parent = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const [highlight] = useState(() => new Compartment());
+  const [lock] = useState(() => new Compartment());
 
   useEffect(() => {
     const undoManager = new Y.UndoManager(desk.text);
@@ -101,6 +122,7 @@ function Code({ desk, language }: { desk: Desk; language: Language }) {
           keymap.of([...yUndoManagerKeymap, indentWithTab]),
           basicSetup,
           highlight.of([]),
+          lock.of([]),
           yCollab(desk.text, desk.awareness, { undoManager }),
           // Only what you type is limited; other people's edits always apply.
           EditorState.changeFilter.of(
@@ -121,13 +143,22 @@ function Code({ desk, language }: { desk: Desk; language: Language }) {
       editor.destroy();
       undoManager.destroy();
     };
-  }, [desk, highlight]);
+  }, [desk, highlight, lock]);
 
   useEffect(() => {
     view.current?.dispatch({
       effects: highlight.reconfigure(HIGHLIGHT[language]()),
     });
   }, [highlight, language]);
+
+  useEffect(() => {
+    view.current?.dispatch({
+      effects: lock.reconfigure([
+        EditorState.readOnly.of(locked),
+        EditorView.editable.of(!locked),
+      ]),
+    });
+  }, [lock, locked]);
 
   return <div ref={parent} className="min-h-0 overflow-hidden" />;
 }

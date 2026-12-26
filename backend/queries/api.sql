@@ -122,11 +122,9 @@ UPDATE spaces SET replay_enabled=$2 WHERE id=$1;
 -- name: ListDesks :many
 SELECT * FROM desks WHERE space_id = $1 ORDER BY id;
 
--- name: CreateDesk :exec
-INSERT INTO desks (id, space_id, x, y) VALUES ($1, $2, $3, $4);
-
 -- name: DeleteDesk :exec
 DELETE FROM desks WHERE id = $1;
 
 -- name: SaveDesk :exec
-UPDATE desks SET updates = $2 WHERE id = $1;
+INSERT INTO desks (id, space_id, x, y, updates) VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (id) DO UPDATE SET updates = excluded.updates;

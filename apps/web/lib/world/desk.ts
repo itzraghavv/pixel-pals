@@ -8,6 +8,8 @@ import * as Y from "yjs";
 
 export type DeskView = { id: string; x: number; y: number };
 
+/** Desks a space may have. The server enforces it. */
+export const MAX_DESKS = 10;
 /** Characters a desk's document may hold. */
 export const DESK_LIMIT = 20_000;
 export const LANGUAGES = {
@@ -63,10 +65,10 @@ export class Desk {
     readonly id: string,
     updates: string[],
     private readonly user: { userId: string; name: string },
-    private readonly send: (message: DeskClientMessage) => void,
+    /** Returns false while there is no connection. */
+    private readonly send: (message: DeskClientMessage) => boolean,
   ) {
-    for (const update of updates)
-      Y.applyUpdate(this.doc, fromBase64(update), REMOTE);
+    for (const update of updates) this.applyUpdate(update);
     this.doc.on("update", (update: Uint8Array, origin: unknown) => {
       if (origin === REMOTE) return;
       this.pending.push(update);
@@ -99,12 +101,32 @@ export class Desk {
     return () => this.meta.unobserve(listener);
   }
 
+  // The server cannot check what a modified client sends, so unreadable parts are
+  // skipped here instead of making the desk impossible to open.
   applyUpdate(update: string): void {
-    Y.applyUpdate(this.doc, fromBase64(update), REMOTE);
+    try {
+      Y.applyUpdate(this.doc, fromBase64(update), REMOTE);
+    } catch (error) {
+      console.warn("Skipped an unreadable desk change", error);
+    }
   }
 
   applyCursor(state: string): void {
-    applyAwarenessUpdate(this.awareness, fromBase64(state), REMOTE);
+    try {
+      applyAwarenessUpdate(this.awareness, fromBase64(state), REMOTE);
+    } catch (error) {
+      console.warn("Skipped an unreadable desk cursor", error);
+    }
+  }
+
+  /** Everything in this copy, to pass to `recover` once it has been replaced. */
+  contents(): Uint8Array {
+    return Y.encodeStateAsUpdate(this.doc);
+  }
+
+  /** Adds what an earlier copy had and the server never received, and sends it. */
+  recover(contents: Uint8Array): void {
+    Y.applyUpdate(this.doc, contents);
   }
 
   /** Drops the cursors of people who left and shows ours to people who arrived. */
@@ -137,8 +159,8 @@ export class Desk {
     this.timer = undefined;
     if (this.pending.length) {
       const update = toBase64(Y.mergeUpdates(this.pending));
-      this.pending = [];
-      this.send({ type: "desk-update", payload: { id: this.id, update } });
+      const payload = { id: this.id, update };
+      if (this.send({ type: "desk-update", payload })) this.pending = [];
     }
     if (this.cursorMoved && this.awareness.getLocalState()) {
       this.cursorMoved = false;
