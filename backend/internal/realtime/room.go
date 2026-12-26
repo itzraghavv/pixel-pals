@@ -10,6 +10,9 @@ import (
 	"github.com/gorilla/websocket"
 )
 
+// tickInterval paces periodic room work such as recording focus time.
+const tickInterval = 15 * time.Second
+
 const (
 	closeJoin     = 4001
 	closeAccess   = 4003
@@ -48,6 +51,7 @@ type presence struct {
 
 type client struct {
 	identity
+	owner    bool
 	out      chan delivery
 	stopped  chan struct{}
 	stopOnce sync.Once
@@ -88,28 +92,36 @@ type room struct {
 	proximityDirty  bool
 	metrics         *metrics
 	saveChat        func(chatMessage)
+	focus           roomFocus
+	now             func() time.Time
 }
 
 func newRoom(compat bool) *room {
 	return &room{
 		commands: make(chan roomCommand), done: make(chan struct{}),
 		players: make(map[string]participant), compat: compat, allowOverlap: true,
+		focus: roomFocus{since: make(map[string]time.Time)}, now: time.Now,
 	}
 }
 
 func (r *room) run(ctx context.Context, idle time.Duration) {
 	timer := time.NewTimer(idle)
+	ticker := time.NewTicker(tickInterval)
 	defer close(r.done)
 	defer timer.Stop()
+	defer ticker.Stop()
 	for {
 		select {
 		case <-ctx.Done():
+			r.recordAllFocus()
 			for _, player := range r.players {
 				player.client.stop(closeReason{1012, "Service restart"})
 			}
 			return
 		case <-timer.C:
 			return
+		case <-ticker.C:
+			r.tickFocus()
 		case command := <-r.commands:
 			wasEmpty := len(r.players) == 0
 			command.run()
@@ -174,6 +186,13 @@ func (r *room) join(c *client) error {
 	r.players[c.UserID] = participant{client: c, position: position, direction: "down"}
 	r.proximityDirty = true
 	r.broadcast(c.UserID, message{"user-joined", self})
+	if r.focusMember(c.UserID) {
+		r.recordFocus(c.UserID) // A replaced session keeps what it earned.
+		r.focus.since[c.UserID] = r.now()
+	}
+	if r.focus.timer != nil {
+		r.send(c, message{"focus", r.focusState()})
+	}
 	return nil
 }
 
@@ -243,6 +262,7 @@ func (r *room) broadcastMovement(player participant, except string) {
 
 func (r *room) leave(c *client) {
 	if player, exists := r.players[c.UserID]; exists && player.client == c {
+		r.departed(c.UserID)
 		delete(r.players, c.UserID)
 		r.proximityDirty = true
 		r.broadcast("", message{"user-left", map[string]string{"userId": c.UserID}})
@@ -284,10 +304,17 @@ func (r *room) broadcast(except string, msg message) {
 			if id == except || r.enqueue(player.client, out) {
 				continue
 			}
+			r.departed(id)
 			delete(r.players, id)
 			r.proximityDirty = true
 			pending = append(pending, message{"user-left", map[string]string{"userId": id}})
 		}
 		except = ""
 	}
+}
+
+// departed runs while the player is still in the room, just before removal.
+func (r *room) departed(userID string) {
+	r.recordFocus(userID)
+	delete(r.focus.since, userID)
 }

@@ -58,6 +58,26 @@ func TestSpaceRefreshMovesBlockedPlayersAndClosesDeletedSpace(t *testing.T) {
 	}
 }
 
+func TestDeletedSpaceStopsFocusTimer(t *testing.T) {
+	repo, store := &updatingRepo{}, &timerStore{}
+	s, url, tokens := startWithOptions(t, repo, Options{AllowOverlap: true, Compat: true, Focus: store})
+	a, _ := joinSocket(t, url, issue(t, tokens, "a"))
+	send(t, a, "focus", focusRequest{Action: "start"})
+	read(t, a, "focus")
+	repo.deleted.Store(true)
+	if err := s.refreshSpace("room"); err != nil {
+		t.Fatal(err)
+	}
+	r := s.rooms["room"]
+	if !r.call(context.Background(), func() {
+		if r.focus.timer != nil || len(r.focus.since) != 0 || len(r.players) != 0 {
+			t.Error("the timer keeps running in a deleted space")
+		}
+	}) {
+		t.Fatal("room closed early")
+	}
+}
+
 func TestShutdownClosesUpgradedSessions(t *testing.T) {
 	s, url, tokens := startFixture(t)
 	a, _ := joinSocket(t, url, issue(t, tokens, "a"))

@@ -1,3 +1,4 @@
+import type { FocusAction, FocusState } from "./focus";
 import type { Direction, Point } from "./grid";
 
 export type Presence = Point & {
@@ -26,12 +27,14 @@ export type ServerMessage =
   | { type: "proximity"; payload: { groupId: string; peers: string[] } }
   | { type: "chat"; payload: ChatMessage }
   | { type: "space-updated"; payload: Record<string, never> }
+  | { type: "focus"; payload: FocusState }
   | { type: "error"; payload: { code: string | number; message: string } }
   | { type: "pong"; payload: { t: number } };
 
 export type ClientMessage =
   | { type: "move"; payload: Point }
   | { type: "chat"; payload: { text: string; channel: Channel; to?: string } }
+  | { type: "focus"; payload: FocusAction }
   | { type: "ping"; payload: { t: number } };
 
 export type ConnectionStatus =

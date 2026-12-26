@@ -78,7 +78,11 @@ func (s *Server) refreshSpace(id string) error {
 		space, loadErr := s.repo.GetSpace(ctx, id)
 		if service.Missing(loadErr) {
 			r.grid = grid{}
-			for _, p := range r.players {
+			if r.focus.timer != nil {
+				r.stopFocus()
+			}
+			for id, p := range r.players {
+				r.departed(id)
 				p.client.stop(closeReason{closeMissing, "Space deleted"})
 			}
 			clear(r.players)

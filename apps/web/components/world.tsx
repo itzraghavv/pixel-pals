@@ -10,6 +10,7 @@ import type { ConnectionStatus, EndReason } from "@/lib/world/realtime";
 import { WorldSession } from "@/lib/world/session";
 import type { WorldScene } from "@/lib/scenes/world-scene";
 import { ChatPanel } from "./chat-panel";
+import { FocusPanel } from "./focus-panel";
 import { PeoplePanel } from "./people-panel";
 import { Button, ButtonLink } from "./ui";
 
@@ -155,7 +156,7 @@ export function World({ space, reload }: { space: Space; reload: () => void }) {
           <Ended reason={endReason} onRejoin={() => session.start()} />
         )}
       </main>
-      <SidePanel session={session} />
+      <SidePanel session={session} isOwner={space.role === "owner"} />
     </div>
   );
 }
@@ -222,8 +223,14 @@ function Ended({
   );
 }
 
-function SidePanel({ session }: { session: WorldSession }) {
-  const [tab, setTab] = useState<"people" | "chat">("people");
+function SidePanel({
+  session,
+  isOwner,
+}: {
+  session: WorldSession;
+  isOwner: boolean;
+}) {
+  const [tab, setTab] = useState<"people" | "chat" | "focus">("people");
   const [recipient, setRecipient] = useState("space");
   const [draft, setDraft] = useState("");
   const count = useStore(
@@ -238,7 +245,7 @@ function SidePanel({ session }: { session: WorldSession }) {
     "min-h-11 border-b-3 border-ink font-display text-lg aria-selected:border-transparent aria-selected:bg-white not-aria-selected:bg-pond";
   return (
     <aside className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] border-t-3 border-ink bg-white md:border-t-0 md:border-l-3">
-      <div role="tablist" aria-label="Side panel" className="grid grid-cols-2">
+      <div role="tablist" aria-label="Side panel" className="grid grid-cols-3">
         <button
           type="button"
           role="tab"
@@ -267,6 +274,17 @@ function SidePanel({ session }: { session: WorldSession }) {
             </span>
           )}
         </button>
+        <button
+          type="button"
+          role="tab"
+          id="tab-focus"
+          aria-controls="side"
+          aria-selected={tab === "focus"}
+          className={`${tabClass} border-l-3`}
+          onClick={() => setTab("focus")}
+        >
+          Focus
+        </button>
       </div>
       <div
         role="tabpanel"
@@ -282,6 +300,8 @@ function SidePanel({ session }: { session: WorldSession }) {
               setTab("chat");
             }}
           />
+        ) : tab === "focus" ? (
+          <FocusPanel session={session} isOwner={isOwner} />
         ) : (
           <ChatPanel
             session={session}

@@ -1,6 +1,8 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useStore } from "zustand";
+import { phaseAt } from "@/lib/world/focus";
 import type { WorldSession } from "@/lib/world/session";
 import { AvatarImage } from "./avatar";
 
@@ -11,7 +13,18 @@ export function PeoplePanel({
   session: WorldSession;
   onMessage: (userId: string) => void;
 }) {
-  const { players, selfId, nearby } = useStore(session.store);
+  const { players, selfId, nearby, focus } = useStore(session.store);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!focus) return;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [focus]);
+  const status = focus
+    ? phaseAt(focus, now).name === "focus"
+      ? "Focusing"
+      : "On break"
+    : "";
   const people = Object.values(players).sort(
     (a, b) =>
       Number(b.userId === selfId) - Number(a.userId === selfId) ||
@@ -43,6 +56,9 @@ export function PeoplePanel({
                 </span>
                 {nearby.includes(person.userId) && (
                   <span className="bg-butter px-2 text-sm">Nearby</span>
+                )}
+                {focus?.participants.includes(person.userId) && (
+                  <span className="bg-pond px-2 text-sm">{status}</span>
                 )}
               </button>
               {!isSelf && (
