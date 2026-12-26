@@ -81,10 +81,10 @@ func (s *Server) refreshSpace(id string) error {
 			if r.focus.timer != nil {
 				r.stopFocus()
 			}
-			if r.replay.on && r.replay.erase != nil {
-				r.replay.erase()
-			}
 			r.replay.on = false
+			if r.replay.erase != nil {
+				r.replay.erase() // The API did too, but writes may have been waiting here.
+			}
 			for id, p := range r.players {
 				r.departed(id)
 				p.client.stop(closeReason{closeMissing, "Space deleted"})
@@ -99,14 +99,11 @@ func (s *Server) refreshSpace(id string) error {
 		}
 		err = s.loadGrid(ctx, r, space)
 		if err == nil {
-			was := r.replay.on
 			r.setRecording(space.ReplayEnabled)
 			r.layoutChanged()
 			// Layout changes can move people or redraw private areas.
 			if r.replay.on && len(r.players) > 0 {
 				r.snapshot()
-			} else if was && !r.replay.on && r.replay.erase != nil {
-				r.replay.erase() // Catch anything recorded while reloading.
 			}
 		}
 	}) {

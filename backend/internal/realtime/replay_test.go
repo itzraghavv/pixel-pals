@@ -60,7 +60,7 @@ func TestReplayLeavesOutPrivateAreas(t *testing.T) {
 	}
 }
 
-func TestReplayErasesWhenSwitchedOff(t *testing.T) {
+func TestReplayKeepsTheRecordingWhenSwitchedOff(t *testing.T) {
 	f, events := recordedRoom()
 	erased := 0
 	f.replay.erase = func() { erased++ }
@@ -71,8 +71,21 @@ func TestReplayErasesWhenSwitchedOff(t *testing.T) {
 	f.tickReplay() // Too soon for another.
 	f.setRecording(false)
 	f.chat(ada, chatRequest{Text: "off the record", Channel: channelSpace})
-	if erased != 1 || !slices.Equal(types(*events), []string{"snapshot"}) {
+	if erased != 0 || !slices.Equal(types(*events), []string{"snapshot", "snapshot"}) {
 		t.Fatalf("erased %d, events %v", erased, types(*events))
+	}
+	// The last one is empty, so a replay does not show people standing there afterwards.
+	if len((*events)[0].Users) != 1 || len((*events)[1].Users) != 0 {
+		t.Fatalf("recorded %+v", *events)
+	}
+}
+
+func TestSwitchingOffAnEmptyRoomRecordsNothing(t *testing.T) {
+	f, events := recordedRoom()
+	f.setRecording(true)
+	f.setRecording(false) // Writing would restart the recording's 24 hours.
+	if len(*events) != 0 {
+		t.Fatalf("recorded %v", types(*events))
 	}
 }
 

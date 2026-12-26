@@ -115,6 +115,7 @@ func (s *Server) Router() http.Handler {
 			r.Get("/space/{id}/focus", s.focus)
 			r.Get("/space/{id}/replay", s.replay)
 			r.Put("/space/{id}/replay", s.setReplay)
+			r.Delete("/space/{id}/replay", s.deleteReplay)
 			r.Post("/space/{id}/invites", s.invite)
 			r.Post("/invites/{token}/accept", s.acceptInvite)
 			r.Route("/admin", func(r chi.Router) {

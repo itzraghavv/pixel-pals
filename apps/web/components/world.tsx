@@ -217,7 +217,7 @@ function RecordingControls({
           Recording for replay
         </p>
       )}
-      {space.replayEnabled && (
+      {(space.replayEnabled || space.replayKept) && (
         <Link
           href={`/space/${space.id}/replay`}
           className="underline underline-offset-4"
@@ -230,7 +230,7 @@ function RecordingControls({
           type="button"
           title={
             space.replayEnabled
-              ? "Stops recording and erases what was recorded"
+              ? "Stops recording. What was recorded can be watched until it is 24 hours old"
               : "Keeps up to 24 hours of movement and space chat for members to watch"
           }
           onClick={() => void toggle()}

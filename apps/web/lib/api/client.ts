@@ -121,6 +121,8 @@ export const api = {
         return { enabled: page.enabled, events };
     }
   },
+  deleteReplay: (id: string) =>
+    read(client.DELETE("/api/v1/space/{id}/replay", byId(id))),
   setReplay: (id: string, enabled: boolean) =>
     read(
       client.PUT("/api/v1/space/{id}/replay", {

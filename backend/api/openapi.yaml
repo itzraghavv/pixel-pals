@@ -867,7 +867,7 @@ paths:
     get:
       operationId: listReplay
       description: Owner/member only. Recorded events from the last 24 hours, oldest
-        first. Empty while replay is off. Page with after while hasMore is true.
+        first, including while replay is off. Page with after while hasMore is true.
       security:
       - bearerAuth: []
       responses:
@@ -918,7 +918,8 @@ paths:
           default: 2000
     put:
       operationId: setReplay
-      description: Owner only. Switching replay off erases everything recorded.
+      description: Owner only. Starts or stops recording. What was recorded can still
+        be watched until it is 24 hours old.
       security:
       - bearerAuth: []
       requestBody:
@@ -949,6 +950,37 @@ paths:
         default:
           description: 'Structured error; authorization: missing token 403, invalid
             token 401. Missing space: 404.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema: *id002
+    delete:
+      operationId: deleteReplay
+      description: Owner only. Erases everything recorded. If replay is on, recording
+        carries on from now.
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                required:
+                - message
+                additionalProperties: false
+        default:
+          description: 'Structured error; authorization: missing token 403, invalid
+            token 401. Not the owner: 403. Missing space: 404.'
           content:
             application/json:
               schema:
@@ -1405,6 +1437,10 @@ components:
             $ref: '#/components/schemas/AreaTile'
         replayEnabled:
           type: boolean
+        replayKept:
+          type: boolean
+          description: Whether a recording can be watched. It can outlast replay being
+            switched off by up to 24 hours.
         callsEnabled:
           type: boolean
           description: Whether this server has voice and video set up.
@@ -1419,6 +1455,7 @@ components:
       - role
       - areas
       - replayEnabled
+      - replayKept
       - callsEnabled
       - layoutVersion
       additionalProperties: false

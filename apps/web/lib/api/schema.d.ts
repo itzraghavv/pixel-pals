@@ -456,12 +456,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Owner/member only. Recorded events from the last 24 hours, oldest first. Empty while replay is off. Page with after while hasMore is true. */
+        /** @description Owner/member only. Recorded events from the last 24 hours, oldest first, including while replay is off. Page with after while hasMore is true. */
         get: operations["listReplay"];
-        /** @description Owner only. Switching replay off erases everything recorded. */
+        /** @description Owner only. Starts or stops recording. What was recorded can still be watched until it is 24 hours old. */
         put: operations["setReplay"];
         post?: never;
-        delete?: never;
+        /** @description Owner only. Erases everything recorded. If replay is on, recording carries on from now. */
+        delete: operations["deleteReplay"];
         options?: never;
         head?: never;
         patch?: never;
@@ -671,6 +672,8 @@ export interface components {
             role: "owner" | "member";
             areas: components["schemas"]["AreaTile"][];
             replayEnabled: boolean;
+            /** @description Whether a recording can be watched. It can outlast replay being switched off by up to 24 hours. */
+            replayKept: boolean;
             /** @description Whether this server has voice and video set up. */
             callsEnabled: boolean;
             /** @description Changes whenever an element or area does. Send it back when saving. */
@@ -1757,6 +1760,39 @@ export interface operations {
                 };
             };
             /** @description Structured error; authorization: missing token 403, invalid token 401. Missing space: 404. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteReplay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
+            /** @description Structured error; authorization: missing token 403, invalid token 401. Not the owner: 403. Missing space: 404. */
             default: {
                 headers: {
                     [name: string]: unknown;
