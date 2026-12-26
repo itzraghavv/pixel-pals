@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Space } from "@/lib/api/client";
 import { floorColors } from "@/lib/floor";
+import { HOST_ID } from "@/lib/links";
 import { parseDimensions } from "@/lib/world/grid";
 import {
   frameAt,
@@ -163,7 +164,11 @@ export function ReplayPlayer({
             .map((line) => (
               <li key={line.id} className="wrap-anywhere">
                 <span className="text-slate">{timeOfDay(line.t)}</span>{" "}
-                <strong>{line.username}:</strong> {line.text}
+                <strong>{line.username}</strong>
+                {line.userId === HOST_ID && (
+                  <span className="ml-1 bg-butter px-1.5 text-sm">AI</span>
+                )}
+                : {line.text}
               </li>
             ))}
         </ul>
