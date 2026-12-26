@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { api, type Space } from "@/lib/api/client";
 import { getToken } from "@/lib/session";
@@ -11,7 +11,10 @@ import { WorldSession } from "@/lib/world/session";
 import type { WorldScene } from "@/lib/scenes/world-scene";
 import { CallDock } from "./call-dock";
 import { ChatPanel } from "./chat-panel";
+import { EmoteBar } from "./emote-bar";
 import { FocusPanel } from "./focus-panel";
+import { Minimap } from "./minimap";
+import { GamesPanel } from "./games-panel";
 import { PeoplePanel } from "./people-panel";
 import { Button, ButtonLink } from "./ui";
 
@@ -47,6 +50,7 @@ export function World({ space, reload }: { space: Space; reload: () => void }) {
   );
 
   useEffect(() => session.setSpace(space), [session, space]);
+  const view = useCallback(() => scene.current?.view() ?? null, []);
 
   useEffect(() => {
     session.start();
@@ -148,6 +152,8 @@ export function World({ space, reload }: { space: Space; reload: () => void }) {
             +
           </Button>
         </div>
+        <EmoteBar session={session} />
+        <Minimap session={session} view={view} />
         <CallDock session={session} />
         {status === "closed" && endReason && (
           <Ended reason={endReason} onRejoin={() => session.start()} />
@@ -282,7 +288,9 @@ function SidePanel({
   session: WorldSession;
   isOwner: boolean;
 }) {
-  const [tab, setTab] = useState<"people" | "chat" | "focus">("people");
+  const [tab, setTab] = useState<"people" | "chat" | "focus" | "games">(
+    "people",
+  );
   const [recipient, setRecipient] = useState("space");
   const count = useStore(
     session.store,
@@ -296,7 +304,7 @@ function SidePanel({
     "min-h-11 border-b-3 border-ink font-display text-lg aria-selected:border-transparent aria-selected:bg-white not-aria-selected:bg-pond";
   return (
     <aside className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] border-t-3 border-ink bg-white md:border-t-0 md:border-l-3">
-      <div role="tablist" aria-label="Side panel" className="grid grid-cols-3">
+      <div role="tablist" aria-label="Side panel" className="grid grid-cols-4">
         <button
           type="button"
           role="tab"
@@ -336,6 +344,17 @@ function SidePanel({
         >
           Focus
         </button>
+        <button
+          type="button"
+          role="tab"
+          id="tab-games"
+          aria-controls="side"
+          aria-selected={tab === "games"}
+          className={`${tabClass} border-l-3`}
+          onClick={() => setTab("games")}
+        >
+          Games
+        </button>
       </div>
       <div
         role="tabpanel"
@@ -353,6 +372,8 @@ function SidePanel({
           />
         ) : tab === "focus" ? (
           <FocusPanel session={session} isOwner={isOwner} />
+        ) : tab === "games" ? (
+          <GamesPanel session={session} isOwner={isOwner} />
         ) : (
           <ChatPanel
             session={session}

@@ -2,11 +2,12 @@ import type * as Phaser from "phaser";
 import { isSheetSize } from "../sheet";
 import { layoutOf } from "../editor/layout";
 import { phaseAt } from "../world/focus";
-import { parseDimensions, type Direction } from "../world/grid";
+import { parseDimensions, type Direction, type Footprint } from "../world/grid";
 import {
   NEARBY_RADIUS,
   STEP_MS,
   type Player,
+  type RoomState,
   type WorldSession,
 } from "../world/session";
 import { TILE, TileScene, UI_FONT } from "./tile-scene";
@@ -25,6 +26,7 @@ type Actor = {
   pal: Phaser.GameObjects.Image | null;
   /** Where the pal is heading: the tile its owner just left. */
   palAt: { x: number; y: number };
+  emote: Phaser.GameObjects.Text | null;
 };
 
 const PAL_SIZE = TILE * 0.75;
@@ -36,6 +38,7 @@ export class WorldScene extends TileScene {
   private following: string | null = null;
   private stopListening: (() => void)[] = [];
   private focusPhase: "focus" | "break" | null = null;
+  private tables: Phaser.GameObjects.Container[] = [];
 
   constructor(private readonly session: WorldSession) {
     super("world");
@@ -62,6 +65,11 @@ export class WorldScene extends TileScene {
       store.subscribe((state, previous) => {
         if (state.nearby !== previous.nearby || state.focus !== previous.focus)
           this.paintLabels();
+        if (state.games !== previous.games) {
+          this.drawTables();
+          this.paintLabels();
+        }
+        if (state.emotes !== previous.emotes) this.paintEmotes(previous.emotes);
       }),
     ];
     this.events.once("shutdown", this.stop, this);
@@ -75,6 +83,20 @@ export class WorldScene extends TileScene {
     });
     this.drawSpace();
     this.reset();
+    this.drawTables();
+  }
+
+  /** The part of the map on screen, in tiles, for the minimap. */
+  view(): Footprint | null {
+    // The camera only exists once Phaser has booted the scene.
+    const seen = this.cameras?.main.worldView;
+    if (!seen?.width) return null;
+    return {
+      x: seen.x / TILE,
+      y: seen.y / TILE,
+      width: seen.width / TILE,
+      height: seen.height / TILE,
+    };
   }
 
   override update(time: number): void {
@@ -123,6 +145,28 @@ export class WorldScene extends TileScene {
     }
     this.paintLabels();
     if (selfId) this.follow(selfId);
+  }
+
+  /** Game tables are drawn over the floor and under the people. */
+  private drawTables(): void {
+    this.tables.forEach((table) => table.destroy());
+    const stations = this.session.store.getState().games?.stations ?? [];
+    this.tables = stations.map(({ x, y, kind }) => {
+      const top = this.add
+        .rectangle(0, 0, TILE - 4, TILE - 8, 0x9a6b4f)
+        .setStrokeStyle(2, 0x1d2b3a);
+      const sign = this.add
+        .text(0, 0, kind === "quiz" ? "?" : "#", {
+          fontFamily: UI_FONT,
+          fontSize: "18px",
+          color: "#ffffff",
+        })
+        .setOrigin(0.5)
+        .setResolution(4);
+      return this.add
+        .container((x + 0.5) * TILE, (y + 0.5) * TILE, [top, sign])
+        .setDepth(10.3 + y * TILE);
+    });
   }
 
   private follow(id: string): void {
@@ -186,6 +230,7 @@ export class WorldScene extends TileScene {
       walkingUntil: 0,
       pal: null,
       palAt: { x: 0, y: 0 },
+      emote: null,
     };
     body.setPosition((player.x + 0.5) * TILE, (player.y + 1) * TILE);
     this.actors.set(player.userId, actor);
@@ -268,6 +313,7 @@ export class WorldScene extends TileScene {
     const actor = this.actors.get(id);
     if (!actor) return;
     this.tweens.killTweensOf(actor.body);
+    if (actor.emote) this.tweens.killTweensOf(actor.emote);
     actor.body.destroy();
     if (actor.pal) {
       this.tweens.killTweensOf(actor.pal);
@@ -282,8 +328,42 @@ export class WorldScene extends TileScene {
     }
   }
 
+  /** Pops each new reaction above its sender's name, and removes expired ones. */
+  private paintEmotes(previous: RoomState["emotes"]): void {
+    const { emotes } = this.session.store.getState();
+    for (const [id, actor] of this.actors) {
+      if (emotes[id] === previous[id]) continue;
+      if (actor.emote) {
+        this.tweens.killTweensOf(actor.emote);
+        actor.emote.destroy();
+        actor.emote = null;
+      }
+      const emote = emotes[id];
+      if (!emote) continue;
+      actor.emote = this.add
+        .text(0, -68, emote.emoji, {
+          fontFamily: UI_FONT,
+          fontSize: "20px",
+          color: "#1d2b3a",
+          backgroundColor: "#ffffff",
+          padding: { x: 5, y: 3 },
+        })
+        .setOrigin(0.5, 1)
+        .setResolution(4)
+        .setScale(0.4);
+      actor.body.add(actor.emote);
+      this.tweens.add({
+        targets: actor.emote,
+        scale: 1,
+        duration: 180,
+        ease: "Back.Out",
+      });
+    }
+  }
+
   private paintLabels(): void {
-    const { nearby, selfId, focus, players } = this.session.store.getState();
+    const { nearby, selfId, focus, players, games } =
+      this.session.store.getState();
     this.focusPhase = focus ? phaseAt(focus, Date.now()).name : null;
     for (const [id, { label }] of this.actors) {
       const name = players[id]?.username ?? "";
@@ -292,12 +372,14 @@ export class WorldScene extends TileScene {
           ? " · focusing"
           : " · break"
         : "";
-      label.setText(name + status);
+      const it = games?.tag?.it === id;
+      label.setText(name + status + (it ? " · it" : ""));
       const highlighted = id === selfId || nearby.includes(id);
       label.setBackgroundColor(
         id === selfId ? "#1d2b3a" : highlighted ? "#ffcf56" : "#1d2b3a99",
       );
       label.setColor(id !== selfId && highlighted ? "#1d2b3a" : "#ffffff");
+      if (it) label.setBackgroundColor("#c94b66").setColor("#ffffff");
     }
   }
 }

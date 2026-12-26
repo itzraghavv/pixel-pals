@@ -112,6 +112,10 @@ services:
       CORS_ORIGINS: http://localhost:3000,http://localhost:${PORT:-8000}
       ALLOW_TILE_OVERLAP: 'true'
       PROXIMITY_RADIUS: '3'
+      # The AI room host is off unless a key is set in .env.
+      AI_HOST_API_KEY: ${AI_HOST_API_KEY:-}
+      AI_HOST_MODEL: ${AI_HOST_MODEL:-}
+      AI_HOST_DAILY_LIMIT: ${AI_HOST_DAILY_LIMIT:-100}
     ports: ['127.0.0.1:8081:8081']
     depends_on:
       migrate: {condition: service_completed_successfully}
