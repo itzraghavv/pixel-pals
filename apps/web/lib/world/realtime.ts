@@ -45,7 +45,7 @@ const ENDINGS: Record<number, EndReason> = {
   4009: "replaced",
 };
 const PING_MS = 10_000;
-const SILENCE_MS = 25_000;
+const PONG_MS = 15_000;
 const MAX_DELAY_MS = 10_000;
 
 export function retryDelay(attempt: number, random = Math.random()): number {
@@ -57,7 +57,7 @@ export function retryDelay(attempt: number, random = Math.random()): number {
 type Options = {
   url: string;
   spaceId: string;
-  getToken: () => Promise<string | null>;
+  getToken: (renew?: boolean) => Promise<string | null>;
   onMessage: (message: ServerMessage) => void;
   onStatus: (status: ConnectionStatus, reason?: EndReason) => void;
 };
@@ -68,7 +68,10 @@ export class RealtimeClient {
   private retry: ReturnType<typeof setTimeout> | undefined;
   private heartbeat: ReturnType<typeof setInterval> | undefined;
   private attempt = 0;
-  private lastHeard = 0;
+  /** When the oldest ping without any answer was sent, or 0. */
+  private pingedAt = 0;
+  /** Access was refused, perhaps only because the token is old. */
+  private refused = false;
   private joined = false;
   private stopped = true;
   /** Invalidates callbacks and pending work from earlier connections. */
@@ -79,6 +82,7 @@ export class RealtimeClient {
   start(): void {
     if (!this.stopped) return;
     this.stopped = false;
+    this.refused = false;
     this.attempt = 0;
     window.addEventListener("online", this.goOnline);
     window.addEventListener("offline", this.goOffline);
@@ -127,7 +131,7 @@ export class RealtimeClient {
     const generation = ++this.generation;
     let token: string | null;
     try {
-      token = await this.options.getToken();
+      token = await this.options.getToken(this.refused);
     } catch {
       if (generation === this.generation) this.reconnect();
       return;
@@ -140,11 +144,15 @@ export class RealtimeClient {
       `${url}?spaceId=${encodeURIComponent(spaceId)}`,
     );
     this.socket = socket;
-    this.lastHeard = Date.now();
+    this.pingedAt = 0;
     this.heartbeat = setInterval(() => {
-      // A dropped network can leave a socket open without any error.
-      if (Date.now() - this.lastHeard > SILENCE_MS) this.reconnect();
-      else this.send({ type: "ping", payload: { t: Date.now() } });
+      // A dropped network can leave a socket open without any error. Browsers slow this
+      // timer down in background tabs, so only an unanswered ping counts, not silence.
+      const now = Date.now();
+      if (this.pingedAt && now - this.pingedAt > PONG_MS)
+        return this.reconnect();
+      this.pingedAt ||= now;
+      this.send({ type: "ping", payload: { t: now } });
     }, PING_MS);
     socket.onopen = () =>
       socket.send(
@@ -152,10 +160,11 @@ export class RealtimeClient {
       );
     socket.onmessage = (event: MessageEvent<string>) => {
       if (generation !== this.generation) return;
-      this.lastHeard = Date.now();
+      this.pingedAt = 0;
       const message = JSON.parse(event.data) as ServerMessage;
       if (message.type === "space-joined") {
         this.joined = true;
+        this.refused = false;
         this.attempt = 0;
         this.options.onMessage(message);
         this.options.onStatus("connected");
@@ -166,7 +175,11 @@ export class RealtimeClient {
     socket.onclose = (event) => {
       if (generation !== this.generation) return;
       const ending = ENDINGS[event.code];
-      if (ending) this.end(ending);
+      if (ending === "no-access" && !this.refused) {
+        // On a slow clock an expired token looks valid here. Try once with a new one.
+        this.refused = true;
+        this.reconnect();
+      } else if (ending) this.end(ending);
       else this.reconnect();
     };
   }

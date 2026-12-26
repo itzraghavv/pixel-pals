@@ -10,7 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { api, type Element } from "@/lib/api/client";
+import { api, type Element as CatalogueElement } from "@/lib/api/client";
 import {
   canPlace,
   emptyHistory,
@@ -25,7 +25,7 @@ import { Button, ErrorNote, Loading } from "./ui";
 
 type Tool =
   | { kind: "select" }
-  | { kind: "place"; element: Element }
+  | { kind: "place"; element: CatalogueElement }
   | { kind: "area"; area: string | null };
 const AREAS = ["Area 1", "Area 2", "Area 3", "Area 4"];
 
@@ -142,7 +142,11 @@ export function LayoutEditor({
     if (command && key === "z")
       dispatch({ type: event.shiftKey ? "redo" : "undo" });
     else if (command && key === "y") dispatch({ type: "redo" });
-    else if ((key === "delete" || key === "backspace") && selected)
+    else if (
+      (key === "delete" || key === "backspace") &&
+      selected &&
+      tool.kind === "select"
+    )
       dispatch({ type: "remove", key: selected.key });
     else if (key === "escape") setTool({ kind: "select" });
     else if (pan && !command) sceneRef.current?.pan(pan[0]!, pan[1]!);
@@ -157,8 +161,29 @@ export function LayoutEditor({
   useEffect(() => {
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    const leave = () => window.confirm("Leave without saving your changes?");
+    // Next.js follows links and Back without unloading the page. This runs before its handlers.
+    const follow = (event: MouseEvent) => {
+      const link = event.target instanceof Element && event.target.closest("a");
+      const elsewhere =
+        event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0;
+      if (!link || elsewhere || leave()) return;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    // Back can only be stopped in browsers with the Navigation API.
+    const back = (event: NavigateEvent) => {
+      if (event.navigationType !== "traverse" || !event.cancelable) return;
+      if (!leave()) event.preventDefault();
+    };
     window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
+    document.addEventListener("click", follow, true);
+    window.navigation?.addEventListener("navigate", back);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      document.removeEventListener("click", follow, true);
+      window.navigation?.removeEventListener("navigate", back);
+    };
   }, [dirty]);
 
   const option =
@@ -256,6 +281,7 @@ export function LayoutEditor({
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element -- pixel art must not be resampled */}
                   <img
+                    crossOrigin="anonymous" // The map asks for the same picture this way.
                     src={element.imageUrl}
                     alt=""
                     draggable={false}
@@ -294,7 +320,7 @@ export function LayoutEditor({
 }
 
 /** Elements have no name in the catalogue, so describe bundled ones by file and the rest by size. */
-export function elementLabel(element: Element): string {
+export function elementLabel(element: CatalogueElement): string {
   const name = element.imageUrl.match(/\/assets\/elements\/(\w+)\.png$/)?.[1];
   const size = `${element.width} by ${element.height} tiles`;
   return name
