@@ -1,6 +1,7 @@
 import type * as Phaser from "phaser";
 import { isSheetSize } from "../sheet";
 import { layoutOf } from "../editor/layout";
+import { phaseAt } from "../world/focus";
 import { parseDimensions, type Direction } from "../world/grid";
 import {
   NEARBY_RADIUS,
@@ -29,6 +30,7 @@ export class WorldScene extends TileScene {
   private ring?: Phaser.GameObjects.Graphics;
   private following: string | null = null;
   private stopListening: (() => void)[] = [];
+  private focusPhase: "focus" | "break" | null = null;
 
   constructor(private readonly session: WorldSession) {
     super("world");
@@ -51,7 +53,8 @@ export class WorldScene extends TileScene {
       events.on("layout", () => this.drawSpace()),
       events.on("focus-user", (id) => this.follow(id)),
       store.subscribe((state, previous) => {
-        if (state.nearby !== previous.nearby) this.paintLabels();
+        if (state.nearby !== previous.nearby || state.focus !== previous.focus)
+          this.paintLabels();
       }),
     ];
     this.events.once("shutdown", this.stop, this);
@@ -68,6 +71,9 @@ export class WorldScene extends TileScene {
   }
 
   override update(time: number): void {
+    const { focus } = this.session.store.getState();
+    const phase = focus ? phaseAt(focus, Date.now()).name : null;
+    if (phase !== this.focusPhase) this.paintLabels();
     for (const actor of this.actors.values()) {
       actor.body.setDepth(10.5 + actor.body.y);
       if (!actor.sheet) continue;
@@ -201,8 +207,16 @@ export class WorldScene extends TileScene {
   }
 
   private paintLabels(): void {
-    const { nearby, selfId } = this.session.store.getState();
+    const { nearby, selfId, focus, players } = this.session.store.getState();
+    this.focusPhase = focus ? phaseAt(focus, Date.now()).name : null;
     for (const [id, { label }] of this.actors) {
+      const name = players[id]?.username ?? "";
+      const status = focus?.participants.includes(id)
+        ? this.focusPhase === "focus"
+          ? " · focusing"
+          : " · break"
+        : "";
+      label.setText(name + status);
       const highlighted = id === selfId || nearby.includes(id);
       label.setBackgroundColor(
         id === selfId ? "#1d2b3a" : highlighted ? "#ffcf56" : "#1d2b3a99",

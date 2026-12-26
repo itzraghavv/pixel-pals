@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"github.com/exaring/otelpgx"
+	"github.com/itzraghavv/pixel-pals/backend/internal/activity"
 	"github.com/itzraghavv/pixel-pals/backend/internal/auth"
 	httpapi "github.com/itzraghavv/pixel-pals/backend/internal/http"
 	"github.com/itzraghavv/pixel-pals/backend/internal/platform"
@@ -83,6 +84,7 @@ func run(log *slog.Logger) error {
 		return redisClient.Ping(ctx).Err()
 	}}
 	api.RateLimit = platform.LimitSignIn(redisClient)
+	api.Leaderboard = activity.Focus{Client: redisClient}.Leaderboard
 	uploads, e := storage.New(c)
 	if e != nil {
 		return e
