@@ -20,6 +20,7 @@
 - You are red, people nearby are yellow and everyone else is white.
 - Clicking a tile walks there, with the same pathfinding as clicking the world. A blocked or unreachable tile does nothing.
 - It follows layout edits without rejoining.
+- It fades while it covers your avatar or name, which happens near the edges of the map on a small screen. It still takes clicks.
 
 ## 4. Design
 

@@ -2,6 +2,7 @@ import type * as Phaser from "phaser";
 import { isSheetSize } from "../sheet";
 import { layoutOf } from "../editor/layout";
 import { parseDimensions, type Direction, type Footprint } from "../world/grid";
+import { spreadLabels } from "../world/labels";
 import {
   NEARBY_RADIUS,
   STEP_MS,
@@ -30,7 +31,9 @@ type Actor = {
 };
 
 const PAL_SIZE = TILE * 0.75;
-const EMOTE_Y = -68;
+/** Where the bottom of a name sits, from the avatar's feet. */
+const LABEL_Y = -50;
+const EMOTE_GAP = 18;
 
 /** Draws a WorldSession. It never changes the session except for click-to-walk. */
 export class WorldScene extends TileScene {
@@ -92,10 +95,28 @@ export class WorldScene extends TileScene {
     };
   }
 
+  /** Your avatar and name on screen, in CSS pixels of the page. */
+  selfBox(): Footprint | null {
+    const self = this.actors.get(this.session.store.getState().selfId ?? "");
+    if (!self) return null;
+    const { worldView, zoom } = this.cameras.main;
+    const canvas = this.game.canvas.getBoundingClientRect();
+    const scale = zoom / window.devicePixelRatio;
+    const width = Math.max(TILE, self.label.width);
+    const height = self.label.height - self.label.y;
+    return {
+      x: canvas.x + (self.body.x - width / 2 - worldView.x) * scale,
+      y: canvas.y + (self.body.y - height - worldView.y) * scale,
+      width: width * scale,
+      height: height * scale,
+    };
+  }
+
   override update(time: number): void {
+    this.placeLabels();
     for (const actor of this.actors.values()) {
       actor.body.setDepth(10.5 + actor.body.y);
-      if (actor.emote) this.placeEmote(actor.body, actor.emote);
+      if (actor.emote) this.placeEmote(actor, actor.emote);
       // A small hop while the owner walks.
       actor.pal
         ?.setDepth(10.4 + actor.pal.y)
@@ -184,7 +205,7 @@ export class WorldScene extends TileScene {
       .setOrigin(0.5, 1)
       .setVisible(false);
     const label = this.add
-      .text(0, -50, player.username, {
+      .text(0, LABEL_Y, player.username, {
         fontFamily: UI_FONT,
         fontSize: "12px",
         color: "#ffffff",
@@ -302,14 +323,39 @@ export class WorldScene extends TileScene {
     }
   }
 
+  /** Moves names apart where people stand close together. Yours never moves. */
+  private placeLabels(): void {
+    const { selfId } = this.session.store.getState();
+    const actors = [...this.actors]
+      .sort(
+        ([a], [b]) =>
+          Number(b === selfId) - Number(a === selfId) || a.localeCompare(b),
+      )
+      .map(([, actor]) => actor);
+    const shifts = spreadLabels(
+      actors.map(({ body, label }) => ({
+        x: body.x - label.width / 2,
+        y: body.y + LABEL_Y - label.height,
+        width: label.width,
+        height: label.height,
+      })),
+      this.cameras.main.getBounds().y,
+      // Just under the feet.
+      actors[0] ? actors[0].label.height - LABEL_Y : 0,
+    );
+    actors.forEach(({ label }, i) => label.setY(LABEL_Y + shifts[i]!));
+  }
+
   /** Above the name, or beside the avatar where the map has no room above. */
   private placeEmote(
-    body: Phaser.GameObjects.Container,
+    { body, label }: Actor,
     emote: Phaser.GameObjects.Text,
   ): void {
+    // A name under the feet leaves the usual place free.
+    const above = Math.min(LABEL_Y, label.y) - EMOTE_GAP;
     const lowest = this.cameras.main.getBounds().y - body.y + emote.height;
-    if (lowest <= EMOTE_Y + 4) {
-      emote.setPosition(0, EMOTE_Y);
+    if (lowest <= above + 4) {
+      emote.setPosition(0, above);
       return;
     }
     const side = body.x + TILE * 1.5 > this.size.width * TILE ? -1 : 1;
@@ -329,7 +375,7 @@ export class WorldScene extends TileScene {
       const emote = emotes[id];
       if (!emote) continue;
       actor.emote = this.add
-        .text(0, EMOTE_Y, emote.emoji, {
+        .text(0, LABEL_Y - EMOTE_GAP, emote.emoji, {
           fontFamily: UI_FONT,
           fontSize: "20px",
           color: "#1d2b3a",

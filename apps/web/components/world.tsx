@@ -49,6 +49,7 @@ export function World({ space, reload }: { space: Space; reload: () => void }) {
 
   useEffect(() => session.setSpace(space), [session, space]);
   const view = useCallback(() => scene.current?.view() ?? null, []);
+  const selfBox = useCallback(() => scene.current?.selfBox() ?? null, []);
 
   useEffect(() => {
     session.start();
@@ -155,7 +156,7 @@ export function World({ space, reload }: { space: Space; reload: () => void }) {
             +
           </Button>
         </div>
-        <Minimap session={session} view={view} />
+        <Minimap session={session} view={view} selfBox={selfBox} />
         {space.callsEnabled && <CallDock session={session} />}
         <EmoteBar session={session} />
         {status === "closed" && endReason && (

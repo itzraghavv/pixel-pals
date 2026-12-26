@@ -82,3 +82,27 @@ test("the shortcut follows the letter M on any keyboard layout", async ({
   await press("ь", "KeyM");
   await expect(map).toBeVisible();
 });
+
+test("the minimap fades on a phone while it covers you", async ({
+  browser,
+}) => {
+  const { page, username } = await newPerson(browser, "zoe");
+  await page.setViewportSize({ width: 390, height: 664 });
+  await createSpace(page, "Pocket", "Blank");
+  const map = page.getByRole("img", { name: /^Minimap/ });
+  const walkTo = async (right: boolean) => {
+    const box = (await map.boundingBox())!;
+    await map.click({
+      position: right
+        ? { x: box.width * 0.7, y: 2 }
+        : { x: 2, y: box.height - 2 },
+    });
+    await expect
+      .poll(async () => (await tileOf(page, username))[1], { timeout: 20_000 })
+      .toBe(right ? 0 : 14);
+  };
+  await walkTo(true);
+  await expect(map).toHaveAttribute("data-faded");
+  await walkTo(false);
+  await expect(map).not.toHaveAttribute("data-faded");
+});
