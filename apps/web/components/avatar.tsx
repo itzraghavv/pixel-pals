@@ -27,6 +27,7 @@ export function AvatarImage({
     >
       {/* eslint-disable-next-line @next/next/no-img-element -- pixel art must not be resampled */}
       <img
+        crossOrigin="anonymous" // The map asks for the same picture this way.
         src={url}
         alt=""
         ref={(image) => {

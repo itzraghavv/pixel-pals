@@ -18,3 +18,15 @@ test("addresses from the AI host are not links", () => {
   expect(messageParts({ userId: HOST_ID, text })).toEqual([{ text }]);
   expect(messageParts({ userId: "someone", text })).toEqual(splitLinks(text));
 });
+
+test("a closing bracket stays when the link opened it", () => {
+  const hrefs = (text: string) =>
+    splitLinks(text).flatMap((part) => part.href ?? []);
+  const page = "https://a.example/Go_(game)";
+  expect(hrefs(page)).toEqual([page]);
+  expect(hrefs(`(${page}).`)).toEqual([page]);
+  expect(hrefs("https://a.example/?x[]=1 [https://b.example]")).toEqual([
+    "https://a.example/?x[]=1",
+    "https://b.example",
+  ]);
+});

@@ -18,7 +18,7 @@ export function splitLinks(text: string): Part[] {
   const parts: Part[] = [];
   let end = 0;
   for (const match of text.matchAll(/https?:\/\/[^\s<>"]+/gi)) {
-    const url = match[0].replace(/[.,;:!?'")\]]+$/, "");
+    const url = trimUrl(match[0]);
     if (!URL.canParse(url)) continue;
     if (match.index > end) parts.push({ text: text.slice(end, match.index) });
     parts.push({ text: url, href: url });
@@ -26,4 +26,17 @@ export function splitLinks(text: string): Part[] {
   }
   if (end < text.length) parts.push({ text: text.slice(end) });
   return parts;
+}
+
+/** Drops trailing punctuation, and a closing bracket only when the link did not open one. */
+function trimUrl(url: string): string {
+  for (;;) {
+    const last = url.at(-1)!;
+    const open = { ")": "(", "]": "[" }[last];
+    const loose = open
+      ? url.split(last).length > url.split(open).length
+      : ".,;:!?'\"".includes(last);
+    if (!loose) return url;
+    url = url.slice(0, -1);
+  }
 }

@@ -60,12 +60,18 @@ func (s *Server) setReplay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := chi.URLParam(r, "id")
+	was, e := s.Service.ReplayEnabled(r.Context(), id, user(r).Subject)
+	if e != nil {
+		s.fail(w, e)
+		return
+	}
 	if e := s.Service.SetReplay(r.Context(), id, user(r).Subject, *in.Enabled); e != nil {
 		s.fail(w, e)
 		return
 	}
-	// Switching off erases what was recorded, even if no realtime room is running.
-	if !*in.Enabled && s.Replay != nil {
+	// Switching off erases what was recorded, even if no realtime room is running. Switching on
+	// does too, in case an earlier erase failed.
+	if (!*in.Enabled || !was) && s.Replay != nil {
 		if e := s.Replay.Delete(r.Context(), id); e != nil {
 			s.fail(w, e)
 			return

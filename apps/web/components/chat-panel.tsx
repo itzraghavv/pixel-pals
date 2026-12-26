@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { memo, useEffect, useRef, type FormEvent } from "react";
 import { useStore } from "zustand";
+import { useShallow } from "zustand/react/shallow";
 import { HOST_ID, messageParts } from "@/lib/links";
 import type { ChatMessage } from "@/lib/world/realtime";
 import type { WorldSession } from "@/lib/world/session";
@@ -11,21 +12,43 @@ type Props = {
   session: WorldSession;
   recipient: string;
   onRecipient: (recipient: string) => void;
+  /** Kept by the parent, so it survives a look at another tab. */
+  draft: string;
+  onDraft: (draft: string) => void;
 };
 
 /** recipient is "space", "nearby" or a user ID. */
-export function ChatPanel({ session, recipient, onRecipient }: Props) {
-  const { messages, players, selfId, status, notice, nearby } = useStore(
+export function ChatPanel({
+  session,
+  recipient,
+  onRecipient,
+  draft,
+  onDraft,
+}: Props) {
+  const { messages, selfId, status, notice, nearby } = useStore(
     session.store,
+    useShallow((state) => ({
+      messages: state.messages,
+      selfId: state.selfId,
+      status: state.status,
+      notice: state.notice,
+      nearby: state.nearby.length,
+    })),
   );
-  const [text, setText] = useState("");
+  // Names only: positions change with every step, and must not redraw the messages.
+  const names = useStore(
+    session.store,
+    useShallow((state) =>
+      Object.fromEntries(
+        Object.values(state.players).map((p) => [p.userId, p.username]),
+      ),
+    ),
+  );
   const log = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
-  const others = Object.values(players).filter(
-    (player) => player.userId !== selfId,
-  );
+  const others = Object.entries(names).filter(([id]) => id !== selfId);
   const isPerson = recipient !== "space" && recipient !== "nearby";
-  const gone = isPerson && !players[recipient];
+  const gone = isPerson && !names[recipient];
   const newest = messages.at(-1)?.id;
 
   useEffect(() => {
@@ -35,14 +58,14 @@ export function ChatPanel({ session, recipient, onRecipient }: Props) {
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!text.trim() || gone) return;
+    if (!draft.trim() || gone) return;
     atEnd.current = true;
     const sent = isPerson
-      ? session.say(text, "direct", recipient)
-      : session.say(text, recipient as "space" | "nearby");
-    if (sent) setText("");
+      ? session.say(draft, "direct", recipient)
+      : session.say(draft, recipient as "space" | "nearby");
+    if (sent) onDraft("");
   };
-  const nameOf = (id?: string) => (id && players[id]?.username) || "someone";
+  const nameOf = (id?: string) => (id && names[id]) || "someone";
 
   return (
     <div className="grid h-full grid-rows-[minmax(0,1fr)_auto]">
@@ -88,10 +111,10 @@ export function ChatPanel({ session, recipient, onRecipient }: Props) {
             className="min-w-0 flex-1 border-2 border-ink bg-white px-2 py-1"
           >
             <option value="space">Everyone in the space</option>
-            <option value="nearby">People nearby ({nearby.length})</option>
-            {others.map((player) => (
-              <option key={player.userId} value={player.userId}>
-                {player.username}
+            <option value="nearby">People nearby ({nearby})</option>
+            {others.map(([id, name]) => (
+              <option key={id} value={id}>
+                {name}
               </option>
             ))}
             {gone && <option value={recipient}>Left the space</option>}
@@ -102,8 +125,8 @@ export function ChatPanel({ session, recipient, onRecipient }: Props) {
             aria-label="Message"
             rows={2}
             maxLength={500}
-            value={text}
-            onChange={(event) => setText(event.target.value)}
+            value={draft}
+            onChange={(event) => onDraft(event.target.value)}
             onKeyDown={(event) => {
               if (
                 event.key === "Enter" &&
@@ -120,7 +143,7 @@ export function ChatPanel({ session, recipient, onRecipient }: Props) {
           <Button
             type="submit"
             tone="primary"
-            disabled={status !== "connected" || !text.trim() || gone}
+            disabled={status !== "connected" || !draft.trim() || gone}
           >
             Send
           </Button>
@@ -135,7 +158,7 @@ export function ChatPanel({ session, recipient, onRecipient }: Props) {
   );
 }
 
-function Message({
+const Message = memo(function Message({
   message,
   isSelf,
   toName,
@@ -188,4 +211,4 @@ function Message({
       </p>
     </article>
   );
-}
+});
