@@ -58,7 +58,7 @@ func runLoad(t *testing.T, nodes, rooms int) {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	upstreams := make([]*httptest.Server, nodes)
 	for i := range upstreams {
-		server := NewServer(loadRepo{}, tokens, Options{AllowOverlap: true, ProximityRadius: 3}, log)
+		server := NewServer(loadRepo{}, tokens, Options{ProximityRadius: 3}, log)
 		upstream := httptest.NewServer(server)
 		defer upstream.Close()
 		defer server.Shutdown()

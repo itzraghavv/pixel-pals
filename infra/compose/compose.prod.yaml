@@ -44,14 +44,13 @@ services:
     image: ${IMAGE_PREFIX:?}-realtime:${TAG:?}
     restart: unless-stopped
     stop_grace_period: 20s
-    environment:
-      <<: *backend
-      AI_HOST_API_KEY: ${AI_HOST_API_KEY:-}
-      AI_HOST_MODEL: ${AI_HOST_MODEL:-}
-      AI_HOST_DAILY_LIMIT: ${AI_HOST_DAILY_LIMIT:-100}
+    environment: *backend
     depends_on: { migrate: { condition: service_completed_successfully }, redis: { condition: service_healthy } }
-  realtime-b: *realtime
-  # Voice and video. Runs only with COMPOSE_PROFILES=av in .env; see infra/README.md.
+  # Runs only with the scale profile; see "A second realtime node" in infra/README.md.
+  realtime-b:
+    <<: *realtime
+    profiles: [scale]
+  # Voice and video. Runs only with the av profile; see infra/README.md.
   livekit:
     image: livekit/livekit-server:v1.14.1
     profiles: [av]
@@ -72,11 +71,12 @@ services:
     environment:
       SITE_ADDRESS: ${DOMAIN:?}
       ASSET_ORIGIN: ${ASSET_ORIGINS:?}
+      REALTIME_NODES: ${REALTIME_NODES:-realtime-a:8081}
     ports: ['80:80', '443:443', '443:443/udp']
     volumes:
       - ../caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
-    depends_on: [api, realtime-a, realtime-b, web]
+    depends_on: [api, realtime-a, web]
   backup:
     image: postgres:16-alpine
     restart: unless-stopped

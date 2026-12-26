@@ -35,7 +35,7 @@ func TestChatNormalize(t *testing.T) {
 }
 
 func TestChatChannels(t *testing.T) {
-	r := newRoom(false)
+	r := newRoom()
 	saved := []chatMessage{}
 	r.saveChat = func(m chatMessage) { saved = append(saved, m) }
 	clients := map[string]*client{}

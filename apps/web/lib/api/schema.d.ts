@@ -47,7 +47,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Duplicate username: 400. Admin signup requires development mode and ALLOW_ADMIN_SIGNUP. */
+        /** @description Creates an ordinary user. Duplicate username: 400. Admins are made with palsctl promote-admin. */
         post: operations["signUp"];
         delete?: never;
         options?: never;
@@ -140,23 +140,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/element": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description listElementsLegacy */
-        get: operations["listElementsLegacy"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/maps": {
         parameters: {
             query?: never;
@@ -202,23 +185,6 @@ export interface paths {
         put?: never;
         /** @description setAvatar */
         post: operations["setAvatar"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/user/metadata/bulk": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description bulkMetadata */
-        get: operations["bulkMetadata"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -337,7 +303,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Copies map dimensions, thumbnail and elements transactionally. Unknown map: 400, or 403 with COMPAT_V0=true. */
+        /** @description Copies map dimensions, thumbnail and elements transactionally. Unknown map: 400. */
         post: operations["createSpace"];
         delete?: never;
         options?: never;
@@ -386,30 +352,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Owner/member only. Missing space: 404, or 400 with COMPAT_V0=true. */
+        /** @description Owner/member only. Missing space: 404. */
         get: operations["getSpace"];
         put?: never;
         post?: never;
         /** @description Owner only; cascades placements, membership and invites. */
         delete: operations["deleteSpace"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/space/element": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description Owner only. Full footprint must fit exclusive bounds. Enqueues space.updated. */
-        post: operations["addPlacement"];
-        /** @description Owner only. Enqueues space.updated. */
-        delete: operations["removePlacement"];
         options?: never;
         head?: never;
         patch?: never;
@@ -458,7 +406,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Owner/member only. A LiveKit token, valid for 1 hour, to publish a camera and microphone in the room of this space. 503 AV_DISABLED when voice and video are not set up. Missing space: 404, or 400 with COMPAT_V0=true. */
+        /** @description Owner/member only. A LiveKit token, valid for 1 hour, to publish a camera and microphone in the room of this space. 503 AV_DISABLED when voice and video are not set up. Missing space: 404. */
         post: operations["createAVToken"];
         delete?: never;
         options?: never;
@@ -473,7 +421,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Owner/member only. Space-wide chat history, oldest first within a page. The newest 200 messages per space are kept. Page back by passing the first message ID as before while hasMore is true. Render text as plain text. Missing space: 404, or 400 with COMPAT_V0=true. */
+        /** @description Owner/member only. Space-wide chat history, oldest first within a page. The newest 200 messages per space are kept. Page back by passing the first message ID as before while hasMore is true. Render text as plain text. Missing space: 404. */
         get: operations["listMessages"];
         put?: never;
         post?: never;
@@ -494,41 +442,6 @@ export interface paths {
         get: operations["getPal"];
         /** @description Adopt a pal, or change its species or name. Experience is kept. */
         put: operations["setPal"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/space/{id}/replay": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description Owner/member only. Recorded events from the last 24 hours, oldest first. Empty while replay is off. Page with after while hasMore is true. */
-        get: operations["listReplay"];
-        /** @description Owner only. Switching replay off erases everything recorded. */
-        put: operations["setReplay"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/space/{id}/focus": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description Owner/member only. The caller's focus record across all spaces and this week's ranking for this space. Weeks and days are UTC and weeks start on Monday. Missing space: 404, or 400 with COMPAT_V0=true. */
-        get: operations["focusStats"];
-        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -578,22 +491,6 @@ export interface components {
                 code: string;
                 message: string;
             };
-            /** @description Legacy field when COMPAT_V0=true. */
-            message?: string;
-        };
-        FocusSummary: {
-            /** Format: date */
-            weekStart: string;
-            me: {
-                todaySeconds: number;
-                totalSeconds: number;
-                streakDays: number;
-            };
-            leaderboard: {
-                userId: string;
-                username: string;
-                seconds: number;
-            }[];
         };
         PalInput: {
             /** @enum {string} */
@@ -615,24 +512,6 @@ export interface components {
         PalResponse: {
             pal: components["schemas"]["Pal"] | null;
         };
-        ReplayUser: {
-            userId: string;
-            username?: string;
-            avatarUrl?: string;
-            x: number;
-            y: number;
-            dir?: string;
-        };
-        ReplayEvent: {
-            id: string;
-            /** @enum {string} */
-            type: "snapshot" | "join" | "move" | "leave" | "chat";
-            /** @description Unix milliseconds. */
-            t: number;
-            user?: components["schemas"]["ReplayUser"];
-            users?: components["schemas"]["ReplayUser"][];
-            text?: string;
-        };
         Message: {
             message: string;
         };
@@ -647,8 +526,6 @@ export interface components {
         SignUp: {
             username: string;
             password: string;
-            /** @enum {string} */
-            type: "user" | "admin";
         };
         SignIn: {
             username: string;
@@ -726,7 +603,6 @@ export interface components {
             /** @enum {string} */
             role: "owner" | "member";
             areas: components["schemas"]["AreaTile"][];
-            replayEnabled: boolean;
             /** @description Whether this server has voice and video set up. */
             callsEnabled: boolean;
             /** @description Changes whenever an element or area does. Send it back when saving. */
@@ -750,12 +626,6 @@ export interface components {
             areas: components["schemas"]["AreaTile"][];
             /** @description The layoutVersion these changes were made to. */
             version?: string;
-        };
-        AddPlacement: {
-            spaceId: string;
-            elementId: string;
-            x: number;
-            y: number;
         };
         Me: {
             id: string;
@@ -816,7 +686,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. Compatibility errors are documented per operation. */
+            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -847,7 +717,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. Compatibility errors are documented per operation. */
+            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -882,7 +752,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. Compatibility errors are documented per operation. */
+            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -917,7 +787,7 @@ export interface operations {
                     "application/json": components["schemas"]["Token"];
                 };
             };
-            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. Compatibility errors are documented per operation. */
+            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -950,7 +820,7 @@ export interface operations {
                     "application/json": components["schemas"]["Token"];
                 };
             };
-            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. Compatibility errors are documented per operation. */
+            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -983,7 +853,7 @@ export interface operations {
                     "application/json": components["schemas"]["Message"];
                 };
             };
-            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. Compatibility errors are documented per operation. */
+            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -1014,7 +884,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. Compatibility errors are documented per operation. */
+            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -1045,38 +915,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. Compatibility errors are documented per operation. */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    listElementsLegacy: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Success */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        elements: components["schemas"]["Element"][];
-                    };
-                };
-            };
-            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. Compatibility errors are documented per operation. */
+            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -1107,7 +946,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. Compatibility errors are documented per operation. */
+            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -1136,7 +975,7 @@ export interface operations {
                     "application/json": components["schemas"]["Me"];
                 };
             };
-            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. Compatibility errors are documented per operation. */
+            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -1171,44 +1010,7 @@ export interface operations {
                     "application/json": components["schemas"]["Message"];
                 };
             };
-            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. Compatibility errors are documented per operation. */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    bulkMetadata: {
-        parameters: {
-            query: {
-                /** @description Bracketed comma-separated IDs or JSON string array. Max 100; malformed lists return 400. */
-                ids: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Success */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        avatars: {
-                            userId: string;
-                            imageUrl: string;
-                        }[];
-                    };
-                };
-            };
-            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. Compatibility errors are documented per operation. */
+            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -1243,7 +1045,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. Compatibility errors are documented per operation. */
+            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -1274,7 +1076,7 @@ export interface operations {
                     "application/json": components["schemas"]["Message"];
                 };
             };
-            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. Compatibility errors are documented per operation. */
+            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -1309,7 +1111,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. Compatibility errors are documented per operation. */
+            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -1347,7 +1149,7 @@ export interface operations {
                     "application/json": components["schemas"]["Message"];
                 };
             };
-            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. Compatibility errors are documented per operation. */
+            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -1378,7 +1180,7 @@ export interface operations {
                     "application/json": components["schemas"]["Message"];
                 };
             };
-            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. Compatibility errors are documented per operation. */
+            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -1413,7 +1215,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. Compatibility errors are documented per operation. */
+            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -1446,7 +1248,7 @@ export interface operations {
                     "application/json": components["schemas"]["Upload"];
                 };
             };
-            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. Compatibility errors are documented per operation. */
+            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -1481,7 +1283,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. Compatibility errors are documented per operation. */
+            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -1512,7 +1314,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. Compatibility errors are documented per operation. */
+            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -1543,7 +1345,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. Compatibility errors are documented per operation. */
+            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -1574,7 +1376,7 @@ export interface operations {
                     "application/json": components["schemas"]["Space"];
                 };
             };
-            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. Compatibility errors are documented per operation. */
+            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -1605,78 +1407,7 @@ export interface operations {
                     "application/json": components["schemas"]["Message"];
                 };
             };
-            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. Compatibility errors are documented per operation. */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    addPlacement: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AddPlacement"];
-            };
-        };
-        responses: {
-            /** @description Success */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        id: string;
-                        message: string;
-                    };
-                };
-            };
-            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. Compatibility errors are documented per operation. */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    removePlacement: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    id: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Success */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Message"];
-                };
-            };
-            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. Compatibility errors are documented per operation. */
+            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -1710,7 +1441,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. Compatibility errors are documented per operation. */
+            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -1745,7 +1476,7 @@ export interface operations {
                     "application/json": components["schemas"]["LayoutSaved"];
                 };
             };
-            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. Compatibility errors are documented per operation. */
+            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -1818,7 +1549,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. Compatibility errors are documented per operation. */
+            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -1891,114 +1622,6 @@ export interface operations {
             };
         };
     };
-    listReplay: {
-        parameters: {
-            query?: {
-                after?: string;
-                limit?: number;
-            };
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Success */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        enabled: boolean;
-                        events: components["schemas"]["ReplayEvent"][];
-                        hasMore: boolean;
-                    };
-                };
-            };
-            /** @description Structured error; authorization: missing token 403, invalid token 401. Missing space: 404, or 400 with COMPAT_V0=true. */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    setReplay: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    enabled: boolean;
-                };
-            };
-        };
-        responses: {
-            /** @description Success */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        enabled: boolean;
-                    };
-                };
-            };
-            /** @description Structured error; authorization: missing token 403, invalid token 401. Missing space: 404, or 400 with COMPAT_V0=true. */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    focusStats: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Success */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FocusSummary"];
-                };
-            };
-            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. Compatibility errors are documented per operation. */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
     acceptInvite: {
         parameters: {
             query?: never;
@@ -2021,7 +1644,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. Compatibility errors are documented per operation. */
+            /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. */
             default: {
                 headers: {
                     [name: string]: unknown;

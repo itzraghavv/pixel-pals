@@ -10,7 +10,7 @@ import (
 )
 
 func TestProximityComponentsAndPrivateAreas(t *testing.T) {
-	r := newRoom(false)
+	r := newRoom()
 	r.proximityRadius = 2
 	r.grid, _ = newGrid(db.Space{Width: 10, Height: 2}, nil)
 	r.grid.areas = map[point]string{{2, 0}: "quiet", {9, 0}: "quiet"}

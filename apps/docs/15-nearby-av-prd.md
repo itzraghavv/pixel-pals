@@ -11,7 +11,6 @@ Walk up to someone and you can see and hear them. Walk away and you cannot.
 ## 2. Non-goals
 
 - Screen share (AV-09), recording, transcription, stage or broadcast mode.
-- Video in space replay.
 - Capping the call's size. Very large spaces have not been sized or load tested.
 
 ## 3. How it works
@@ -45,7 +44,7 @@ Walk up to someone and you can see and hear them. Walk away and you cannot.
 - **The speaker's browser enforces distance, through LiveKit.** LiveKit refuses a subscription the publisher has not allowed, so a modified client cannot listen to someone who has not put it in their group. PRD 04 suggested the server calling `UpdateSubscriptions`, which alone does not stop a client from subscribing itself. What this does not cover: a modified client can send its *own* audio to anyone (honest browsers ignore it, since they only subscribe to their group), and anyone who can open the space can see who is in the call.
 - **One room per space** (PRD 04 §6), so walking between groups never reconnects.
 - **Joining is a button.** Nobody's microphone opens just by entering a space.
-- **Off unless configured** in production, so an existing deployment does not change. The page then shows no Join call button.
+- **Off unless configured**, locally and in production. The page then shows no Join call button.
 
 ## 6. Acceptance criteria
 

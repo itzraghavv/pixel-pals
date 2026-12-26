@@ -20,7 +20,7 @@ func TestEmoteAllowsOnlyTheSet(t *testing.T) {
 }
 
 func TestEmoteReachesEveryoneFromTheCurrentSession(t *testing.T) {
-	r := newRoom(false)
+	r := newRoom()
 	r.grid, _ = newGrid(db.Space{Width: 3, Height: 1}, nil)
 	a, b, stale := newClient(), newClient(), newClient()
 	a.UserID, b.UserID, stale.UserID = "a", "b", "a"

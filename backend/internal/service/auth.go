@@ -11,7 +11,6 @@ import (
 type SignUp struct {
 	Username string `json:"username" validate:"required,min=3,max=64"`
 	Password string `json:"password" validate:"required,min=8,max=128"`
-	Type     string `json:"type" validate:"required,oneof=user admin"`
 }
 type SignIn struct {
 	Username string `json:"username" validate:"required,max=64"`
@@ -19,15 +18,12 @@ type SignIn struct {
 }
 
 func (s *Service) SignUp(ctx context.Context, in SignUp) (string, error) {
-	if in.Type == "admin" && !s.AllowAdmin {
-		return "", Fail(403, "ADMIN_SIGNUP_DISABLED", "Admin sign-up is disabled")
-	}
 	hash, e := auth.Hash(in.Password)
 	if e != nil {
 		return "", e
 	}
 	id := ID()
-	e = s.Repo.CreateUser(ctx, db.CreateUserParams{ID: id, Username: in.Username, PasswordHash: hash, Role: in.Type})
+	e = s.Repo.CreateUser(ctx, db.CreateUserParams{ID: id, Username: in.Username, PasswordHash: hash, Role: "user"})
 	if Constraint(e) {
 		return "", Fail(400, "USERNAME_TAKEN", "Username already exists")
 	}
@@ -41,18 +37,8 @@ func (s *Service) SignIn(ctx context.Context, in SignIn) (access, refresh string
 	if e != nil {
 		return "", "", e
 	}
-	valid, legacy := auth.Verify(in.Password, u.PasswordHash)
-	if !valid {
+	if !auth.Verify(in.Password, u.PasswordHash) {
 		return "", "", Fail(403, "INVALID_CREDENTIALS", "Wrong username or password")
-	}
-	if legacy {
-		hash, e := auth.Hash(in.Password)
-		if e != nil {
-			return "", "", e
-		}
-		if e = s.Repo.UpdatePassword(ctx, db.UpdatePasswordParams{ID: u.ID, PasswordHash: hash}); e != nil {
-			return "", "", e
-		}
 	}
 	return s.newSession(ctx, s.Repo, u)
 }

@@ -1,3 +1,4 @@
+// Package activity keeps short-lived limits in Redis, shared by every realtime node.
 package activity
 
 import (

@@ -40,11 +40,11 @@ func (g grid) free(p point) bool {
 	return p.X >= 0 && p.X < g.width && p.Y >= 0 && p.Y < g.height && !g.blocked[p.Y*g.width+p.X]
 }
 
-func (g grid) spawn(occupied func(point) bool) (point, bool) {
+func (g grid) spawn() (point, bool) {
 	at := func(i int) point { return point{i % g.width, i / g.width} }
 	for range 32 {
 		i := rand.IntN(len(g.blocked))
-		if !g.blocked[i] && !occupied(at(i)) {
+		if !g.blocked[i] {
 			return at(i), true
 		}
 	}
@@ -52,7 +52,7 @@ func (g grid) spawn(occupied func(point) bool) (point, bool) {
 	var chosen point
 	count := 0
 	for i, blocked := range g.blocked {
-		if blocked || occupied(at(i)) {
+		if blocked {
 			continue
 		}
 		count++

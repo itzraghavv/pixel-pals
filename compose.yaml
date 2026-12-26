@@ -85,13 +85,11 @@ services:
       DATABASE_URL: postgres://pals:pals@postgres:5432/pals?sslmode=disable
       REDIS_URL: redis://redis:6379
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET to a random secret of at least 32 bytes}
-      COMPAT_V0: 'true'
-      ALLOW_ADMIN_SIGNUP: 'false'
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
-      # Browsers reach LiveKit through Caddy, on the web app's own origin.
+      # Voice and video are off unless .env sets the key and secret; see .env.example.
       LIVEKIT_URL: /livekit
-      LIVEKIT_API_KEY: pals
-      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-pals-local-livekit-secret-for-development}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
     ports: ['127.0.0.1:8080:8080']
     depends_on:
       migrate: {condition: service_completed_successfully}
@@ -108,30 +106,28 @@ services:
       DATABASE_URL: postgres://pals:pals@postgres:5432/pals?sslmode=disable
       REDIS_URL: redis://redis:6379
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET to a random secret of at least 32 bytes}
-      COMPAT_V0: 'true'
       CORS_ORIGINS: http://localhost:3000,http://localhost:${PORT:-8000}
-      ALLOW_TILE_OVERLAP: 'true'
       PROXIMITY_RADIUS: '3'
-      # The AI room host is off unless a key is set in .env.
-      AI_HOST_API_KEY: ${AI_HOST_API_KEY:-}
-      AI_HOST_MODEL: ${AI_HOST_MODEL:-}
-      AI_HOST_DAILY_LIMIT: ${AI_HOST_DAILY_LIMIT:-100}
     ports: ['127.0.0.1:8081:8081']
     depends_on:
       migrate: {condition: service_completed_successfully}
       redis: {condition: service_healthy}
-  # The second node proves room routing. Its port is not published; use Caddy.
+  # An optional second node; see "A second realtime node" in infra/README.md.
+  # Its port is not published; use Caddy.
   realtime-b:
     <<: *realtime
+    profiles: [scale]
     ports: []
-  # Forwards voice and video. Media ports are published on this machine only.
+  # Forwards voice and video. Runs only with COMPOSE_PROFILES=av in .env.
+  # Media ports are published on this machine only.
   livekit:
     image: livekit/livekit-server:v1.14.1
+    profiles: [av]
     restart: unless-stopped
     command: --node-ip ${LIVEKIT_NODE_IP:-127.0.0.1}
     environment:
       LIVEKIT_CONFIG: |
-        keys: {pals: '${LIVEKIT_API_SECRET:-pals-local-livekit-secret-for-development}'}
+        keys: {'${LIVEKIT_API_KEY:-}': '${LIVEKIT_API_SECRET:-}'}
         port: 7880
         rtc: {tcp_port: 7881, udp_port: 7882, use_external_ip: false}
     ports: ['127.0.0.1:7880:7880', '127.0.0.1:7881:7881', '127.0.0.1:7882:7882/udp']
@@ -147,9 +143,10 @@ services:
     environment:
       SITE_ADDRESS: ':8000'
       ASSET_ORIGIN: http://localhost:9000
+      REALTIME_NODES: ${REALTIME_NODES:-realtime-a:8081}
     ports: ['127.0.0.1:${PORT:-8000}:8000']
     volumes: [./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro]
-    depends_on: [api, realtime-a, realtime-b, web, livekit]
+    depends_on: [api, realtime-a, web]
 
   # docker compose --profile observability up -d, with
   # OTEL_EXPORTER_OTLP_ENDPOINT=http://tempo:4318 set to export traces.

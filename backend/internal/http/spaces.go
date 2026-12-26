@@ -72,46 +72,14 @@ func (s *Server) getSpace(w http.ResponseWriter, r *http.Request) {
 	if space.CreatorID == user(r).Subject {
 		role = "owner"
 	}
-	s.json(w, 200, map[string]any{"id": space.ID, "name": space.Name, "role": role, "replayEnabled": space.ReplayEnabled, "callsEnabled": s.AV != nil, "dimensions": service.Dim(space.Width, space.Height), "elements": out, "areas": areas, "layoutVersion": service.LayoutVersion(space.Elements, space.Areas)})
+	s.json(w, 200, map[string]any{"id": space.ID, "name": space.Name, "role": role, "callsEnabled": s.AV != nil, "dimensions": service.Dim(space.Width, space.Height), "elements": out, "areas": areas, "layoutVersion": service.LayoutVersion(space.Elements, space.Areas)})
 }
 func (s *Server) deleteSpace(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
-	if e := s.Service.DeleteSpace(r.Context(), id, user(r).Subject); e != nil {
+	if e := s.Service.DeleteSpace(r.Context(), chi.URLParam(r, "id"), user(r).Subject); e != nil {
 		s.fail(w, e)
 		return
-	}
-	if s.Replay != nil {
-		// The space is gone either way, and nobody can read a leftover recording. It expires in a day.
-		if e := s.Replay.Delete(r.Context(), id); e != nil {
-			s.Logger.Warn("could not erase a deleted space's recording", "space_id", id, "error", e)
-		}
 	}
 	s.json(w, 200, map[string]string{"message": "Space deleted"})
-}
-func (s *Server) addPlacement(w http.ResponseWriter, r *http.Request) {
-	var in service.AddPlacementInput
-	if !s.decode(w, r, &in) {
-		return
-	}
-	id, e := s.Service.AddPlacement(r.Context(), user(r).Subject, in)
-	if e != nil {
-		s.fail(w, e)
-		return
-	}
-	s.json(w, 200, map[string]string{"id": id, "message": "Element added"})
-}
-func (s *Server) removePlacement(w http.ResponseWriter, r *http.Request) {
-	var in struct {
-		ID string `json:"id" validate:"required,max=128"`
-	}
-	if !s.decode(w, r, &in) {
-		return
-	}
-	if e := s.Service.RemovePlacement(r.Context(), in.ID, user(r).Subject); e != nil {
-		s.fail(w, e)
-		return
-	}
-	s.json(w, 200, map[string]string{"message": "Element removed"})
 }
 func (s *Server) invite(w http.ResponseWriter, r *http.Request) {
 	token, e := s.Service.Invite(r.Context(), chi.URLParam(r, "id"), user(r).Subject)

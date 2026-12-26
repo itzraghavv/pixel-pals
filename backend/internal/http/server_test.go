@@ -16,7 +16,7 @@ import (
 )
 
 func testServer() *Server {
-	return &Server{Service: &service.Service{Tokens: auth.Tokens{Secret: []byte(strings.Repeat("s", 32))}}, Config: platform.Config{Compat: true, Origins: []string{"https://app.example"}}, Logger: slog.New(slog.NewJSONHandler(io.Discard, nil))}
+	return &Server{Service: &service.Service{Tokens: auth.Tokens{Secret: []byte(strings.Repeat("s", 32))}}, Config: platform.Config{Origins: []string{"https://app.example"}}, Logger: slog.New(slog.NewJSONHandler(io.Discard, nil))}
 }
 func TestHTTPGuards(t *testing.T) {
 	s := testServer()
@@ -25,7 +25,7 @@ func TestHTTPGuards(t *testing.T) {
 	for _, v := range []struct {
 		name, method, path, body, token string
 		status                          int
-	}{{"missing token", "GET", "/api/v1/me", "", "", 403}, {"invalid token", "GET", "/api/v1/me", "", "bad", 401}, {"not admin", "POST", "/api/v1/admin/avatar", "{}", token, 403}, {"not admin deleting avatar", "DELETE", "/api/v1/admin/avatar/a", "", token, 403}, {"not admin deleting element", "DELETE", "/api/v1/admin/element/e", "", token, 403}, {"bad json", "POST", "/api/v1/sign-up", "{", "", 400}, {"unknown field", "POST", "/api/v1/sign-up", `{"extra":true}`, "", 400}, {"multiple bodies", "POST", "/api/v1/sign-up", "{}{}", "", 400}, {"invalid ids", "GET", "/api/v1/user/metadata/bulk?ids=oops", "", token, 400}, {"health", "GET", "/healthz", "", "", 200}, {"not found", "GET", "/no-such-route", "", "", 404}, {"wrong method", "PUT", "/api/v1/sign-up", "", "", 405}, {"invalid fields", "POST", "/api/v1/sign-up", `{"username":"a","password":"short","type":"root"}`, "", 400}, {"oversize", "POST", "/api/v1/sign-up", strings.Repeat("x", 2<<20), "", 400}} {
+	}{{"missing token", "GET", "/api/v1/me", "", "", 403}, {"invalid token", "GET", "/api/v1/me", "", "bad", 401}, {"not admin", "POST", "/api/v1/admin/avatar", "{}", token, 403}, {"not admin deleting avatar", "DELETE", "/api/v1/admin/avatar/a", "", token, 403}, {"not admin deleting element", "DELETE", "/api/v1/admin/element/e", "", token, 403}, {"bad json", "POST", "/api/v1/sign-up", "{", "", 400}, {"unknown field", "POST", "/api/v1/sign-up", `{"extra":true}`, "", 400}, {"multiple bodies", "POST", "/api/v1/sign-up", "{}{}", "", 400}, {"admin role on sign-up", "POST", "/api/v1/sign-up", `{"username":"someone","password":"password123","type":"admin"}`, "", 400}, {"health", "GET", "/healthz", "", "", 200}, {"not found", "GET", "/no-such-route", "", "", 404}, {"wrong method", "PUT", "/api/v1/sign-up", "", "", 405}, {"invalid fields", "POST", "/api/v1/sign-up", `{"username":"a","password":"short"}`, "", 400}, {"oversize", "POST", "/api/v1/sign-up", strings.Repeat("x", 2<<20), "", 400}} {
 		t.Run(v.name, func(t *testing.T) {
 			r := httptest.NewRequest(v.method, v.path, strings.NewReader(v.body))
 			if v.token != "" {
@@ -59,18 +59,6 @@ func TestReadinessAndCookieOrigin(t *testing.T) {
 		router.ServeHTTP(w, r)
 		if w.Code != v.status {
 			t.Fatalf("%s %d %s", v.path, w.Code, w.Body)
-		}
-	}
-}
-func TestIDs(t *testing.T) {
-	for _, v := range []string{"[a,b]", `["a","b"]`, "[]"} {
-		if _, e := parseIDs(v); e != nil {
-			t.Fatal(e)
-		}
-	}
-	for _, v := range []string{"a,b", "[a,]", "[a,,b]", `["a",3]`, "[[a]]", "[a b]", "[" + strings.Repeat("a,", 100) + "b]"} {
-		if _, e := parseIDs(v); e == nil {
-			t.Fatalf("accepted %q", v)
 		}
 	}
 }

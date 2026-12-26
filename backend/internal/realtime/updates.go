@@ -78,19 +78,11 @@ func (s *Server) refreshSpace(id string) error {
 		space, loadErr := s.repo.GetSpace(ctx, id)
 		if service.Missing(loadErr) {
 			r.grid = grid{}
-			if r.focus.timer != nil {
-				r.stopFocus()
-			}
-			if r.replay.on && r.replay.erase != nil {
-				r.replay.erase()
-			}
-			r.replay.on = false
 			for id, p := range r.players {
 				r.departed(id)
 				p.client.stop(closeReason{closeMissing, "Space deleted"})
 			}
 			clear(r.players)
-			r.desks.list = nil // Deleted with the space.
 			return
 		}
 		if loadErr != nil {
@@ -99,15 +91,7 @@ func (s *Server) refreshSpace(id string) error {
 		}
 		err = s.loadGrid(ctx, r, space)
 		if err == nil {
-			was := r.replay.on
-			r.setRecording(space.ReplayEnabled)
 			r.layoutChanged()
-			// Layout changes can move people or redraw private areas.
-			if r.replay.on && len(r.players) > 0 {
-				r.snapshot()
-			} else if was && !r.replay.on && r.replay.erase != nil {
-				r.replay.erase() // Catch anything recorded while reloading.
-			}
 		}
 	}) {
 		return ctx.Err()
@@ -121,7 +105,7 @@ func (r *room) layoutChanged() {
 		if r.grid.free(player.position) {
 			continue
 		}
-		target, ok := r.spawn(id)
+		target, ok := r.grid.spawn()
 		if !ok {
 			player.client.stop(closeReason{1013, "Space has no free tile"})
 			r.leave(player.client)

@@ -1,6 +1,6 @@
 # 3. Sticky routing for realtime scaling
 
-**Status:** Accepted · 2026-12-22
+**Status:** Accepted · 2026-12-22 · Since 2026-12-26 one node is the default and the second is optional
 
 ## Context
 

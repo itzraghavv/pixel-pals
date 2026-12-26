@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"github.com/exaring/otelpgx"
-	"github.com/itzraghavv/pixel-pals/backend/internal/activity"
 	"github.com/itzraghavv/pixel-pals/backend/internal/auth"
 	"github.com/itzraghavv/pixel-pals/backend/internal/av"
 	httpapi "github.com/itzraghavv/pixel-pals/backend/internal/http"
@@ -77,7 +76,7 @@ func run(log *slog.Logger) error {
 		return e
 	}
 	repo := store.New(pool)
-	svc := &service.Service{Repo: repo, Tokens: auth.Tokens{Secret: []byte(c.JWTSecret)}, AllowAdmin: c.AllowAdmin, Compat: c.Compat}
+	svc := &service.Service{Repo: repo, Tokens: auth.Tokens{Secret: []byte(c.JWTSecret)}}
 	api := &httpapi.Server{Service: svc, Config: c, Logger: log, Metrics: httpapi.NewMetrics(pool), Ready: func(ctx context.Context) error {
 		if e := pool.Ping(ctx); e != nil {
 			return e
@@ -85,8 +84,6 @@ func run(log *slog.Logger) error {
 		return redisClient.Ping(ctx).Err()
 	}}
 	api.RateLimit = platform.LimitSignIn(redisClient)
-	api.Leaderboard = activity.Focus{Client: redisClient}.Leaderboard
-	api.Replay = activity.Replay{Client: redisClient}
 	if api.AV, e = av.Load(); e != nil {
 		return e
 	}

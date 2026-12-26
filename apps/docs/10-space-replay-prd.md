@@ -1,6 +1,8 @@
 # 10 — Space Replay PRD
 
-**Status:** Implemented locally · **Owner:** @itzraghavv · **Last updated:** 2026-12-22 · **Idea:** [07 #4](./07-feature-ideas.md)
+**Status:** Removed · **Owner:** @itzraghavv · **Last updated:** 2026-12-22 · **Idea:** [07 #4](./07-feature-ideas.md)
+
+**Removed on 2026-12-26** to keep the app small. The code is gone; this PRD stays as a record.
 
 ## 1. Goals
 

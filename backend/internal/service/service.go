@@ -26,9 +26,8 @@ func Constraint(err error) bool {
 }
 
 type Service struct {
-	Repo               store.Repository
-	Tokens             auth.Tokens
-	AllowAdmin, Compat bool
+	Repo   store.Repository
+	Tokens auth.Tokens
 }
 
 func ID() string { return uuid.Must(uuid.NewV7()).String() }

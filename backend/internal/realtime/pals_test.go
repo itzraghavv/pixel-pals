@@ -5,13 +5,39 @@ import (
 	"encoding/json"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/itzraghavv/pixel-pals/backend/internal/store/db"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-func TestPalEarnsFromTimeFocusAndChat(t *testing.T) {
-	f := newFocusRoom()
+// clockRoom drives a room directly, with a clock the test controls.
+type clockRoom struct {
+	*room
+	now time.Time
+}
+
+func newClockRoom() *clockRoom {
+	f := &clockRoom{room: newRoom(), now: time.Date(2026, 1, 5, 9, 0, 0, 0, time.UTC)}
+	f.grid = grid{width: 5, height: 5, blocked: make([]bool, 25)}
+	f.room.now = func() time.Time { return f.now }
+	return f
+}
+
+func (f *clockRoom) enter(t *testing.T, id string) *client {
+	t.Helper()
+	c := newClient()
+	c.identity = identity{UserID: id, Username: id}
+	if err := f.join(c); err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+func (f *clockRoom) wait(seconds int) { f.now = f.now.Add(time.Duration(seconds) * time.Second) }
+
+func TestPalEarnsFromTimeAndChat(t *testing.T) {
+	f := newClockRoom()
 	saved := 0
 	f.saveXP = func(_ string, points int) { saved += points }
 	c := newClient()
@@ -29,18 +55,13 @@ func TestPalEarnsFromTimeFocusAndChat(t *testing.T) {
 	}
 	f.chat(c, chatRequest{Text: "hi", Channel: channelSpace})
 	f.chat(c, chatRequest{Text: "again", Channel: channelSpace})
-	f.focusCommand(c, focusRequest{Action: "start", FocusMinutes: 1, BreakMinutes: 1})
-	f.wait(45)
-	f.tickFocus()
-	f.wait(15)
-	f.tickFocus()
-	if c.pal.Xp != 3+1+2 || saved != 6 {
+	if c.pal.Xp != 3+1 || saved != 4 {
 		t.Fatalf("xp = %d, saved = %d", c.pal.Xp, saved)
 	}
 }
 
 func TestPalCareNeedsToBeClose(t *testing.T) {
-	f := newFocusRoom()
+	f := newClockRoom()
 	ada, bob := f.enter(t, "ada"), newClient()
 	bob.identity = identity{UserID: "bob"}
 	bob.pal = &companion{Pal: db.Pal{Species: "pebble", Name: "Rock"}}
@@ -78,7 +99,7 @@ func newPal(userID string) *client {
 }
 
 func TestPalTimeSettlesWhenLeavingAndCarriesOver(t *testing.T) {
-	f := newFocusRoom()
+	f := newClockRoom()
 	saved := 0
 	f.saveXP = func(_ string, points int) { saved += points }
 	first, second := newPal("ada"), newPal("ada")
@@ -97,7 +118,7 @@ func TestPalTimeSettlesWhenLeavingAndCarriesOver(t *testing.T) {
 }
 
 func TestPalMoodFadesForPeopleWhoStay(t *testing.T) {
-	f := newFocusRoom()
+	f := newClockRoom()
 	bob, ada := f.enter(t, "bob"), newPal("ada")
 	ada.pal.FedAt = pgtype.Timestamptz{Time: f.now, Valid: true}
 	if err := f.join(ada); err != nil {
@@ -157,7 +178,7 @@ func (c *claims) ClaimChat(ctx context.Context, userID string) (bool, error) {
 
 func TestCareAndChatEarnOnceWithinCooldown(t *testing.T) {
 	repo := &palRepo{}
-	s, url, tokens := startWithOptions(t, repo, Options{Compat: true, AllowOverlap: true, Care: &claims{seen: map[string]bool{}}})
+	s, url, tokens := startWithOptions(t, repo, Options{Care: &claims{seen: map[string]bool{}}})
 	for range 2 { // Joining again does not reset the limits.
 		a, _ := joinSocket(t, url, issue(t, tokens, "a"))
 		for range 2 {

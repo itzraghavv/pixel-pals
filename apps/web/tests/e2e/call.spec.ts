@@ -21,6 +21,8 @@ test.use({
   },
 });
 
+test.skip(!process.env.E2E_CALLS, "Needs LiveKit; set E2E_CALLS=1 with it on");
+
 const tile = (page: Page, username: string) =>
   page.locator(`li[data-call="${username}"]`);
 /** A video that has decoded frames is really arriving. */

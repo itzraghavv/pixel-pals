@@ -2,6 +2,8 @@
 
 **Status:** P0/P1 implemented locally · **Service:** `realtime` · **Language:** Go
 
+> **Changed on 2026-12-26:** v0 compatibility is gone. Payloads have no `spawn` or `id` compatibility fields, and people may always share a tile (RT-10).
+
 ## 1. Goals
 
 - Authoritative, low-latency multiplayer movement inside a space.
