@@ -18,6 +18,7 @@
 - Taking part is opt-in. The person who starts it takes part; others press **Join in** or **Step out**.
 - A participant or the space owner can stop it. Bystanders cannot.
 - Focus time counts only while a participant is in the space, and never during breaks.
+- Someone who takes part in two spaces at once earns the time in both, so the same minutes count twice in their own totals and streak. Each space's ranking is right.
 - A timer lasts at most 12 hours.
 
 ## 4. Design
