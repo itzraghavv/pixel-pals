@@ -40,6 +40,7 @@ export class WorldScene extends TileScene {
   private following: string | null = null;
   private stopListening: (() => void)[] = [];
   private focusPhase: "focus" | "break" | null = null;
+  private tables: Phaser.GameObjects.Container[] = [];
 
   constructor(private readonly session: WorldSession) {
     super("world");
@@ -66,6 +67,10 @@ export class WorldScene extends TileScene {
       store.subscribe((state, previous) => {
         if (state.nearby !== previous.nearby || state.focus !== previous.focus)
           this.paintLabels();
+        if (state.games !== previous.games) {
+          this.drawTables();
+          this.paintLabels();
+        }
         if (state.emotes !== previous.emotes) this.paintEmotes(previous.emotes);
       }),
     ];
@@ -80,6 +85,7 @@ export class WorldScene extends TileScene {
     });
     this.drawSpace();
     this.reset();
+    this.drawTables();
   }
 
   /** The part of the map on screen, in tiles, for the minimap. */
@@ -142,6 +148,28 @@ export class WorldScene extends TileScene {
     }
     this.paintLabels();
     if (selfId) this.follow(selfId);
+  }
+
+  /** Game tables are drawn over the floor and under the people. */
+  private drawTables(): void {
+    this.tables.forEach((table) => table.destroy());
+    const stations = this.session.store.getState().games?.stations ?? [];
+    this.tables = stations.map(({ x, y, kind }) => {
+      const top = this.add
+        .rectangle(0, 0, TILE - 4, TILE - 8, 0x9a6b4f)
+        .setStrokeStyle(2, 0x1d2b3a);
+      const sign = this.add
+        .text(0, 0, kind === "quiz" ? "?" : "#", {
+          fontFamily: UI_FONT,
+          fontSize: "18px",
+          color: "#ffffff",
+        })
+        .setOrigin(0.5)
+        .setResolution(4);
+      return this.add
+        .container((x + 0.5) * TILE, (y + 0.5) * TILE, [top, sign])
+        .setDepth(10.3 + y * TILE);
+    });
   }
 
   private follow(id: string): void {
@@ -356,7 +384,8 @@ export class WorldScene extends TileScene {
   }
 
   private paintLabels(): void {
-    const { nearby, selfId, focus, players } = this.session.store.getState();
+    const { nearby, selfId, focus, players, games } =
+      this.session.store.getState();
     this.focusPhase = focus ? phaseAt(focus, Date.now()).name : null;
     for (const [id, { label }] of this.actors) {
       const name = players[id]?.username ?? "";
@@ -365,12 +394,14 @@ export class WorldScene extends TileScene {
           ? " · focusing"
           : " · break"
         : "";
-      label.setText(name + status);
+      const it = games?.tag?.it === id;
+      label.setText(name + status + (it ? " · it" : ""));
       const highlighted = id === selfId || nearby.includes(id);
       label.setBackgroundColor(
         id === selfId ? "#1d2b3a" : highlighted ? "#ffcf56" : "#1d2b3a99",
       );
       label.setColor(id !== selfId && highlighted ? "#1d2b3a" : "#ffffff");
+      if (it) label.setBackgroundColor("#c94b66").setColor("#ffffff");
     }
   }
 }

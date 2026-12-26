@@ -102,6 +102,7 @@ type room struct {
 	claimChat func(userID string, earned func())
 	focus     roomFocus
 	replay    roomReplay
+	games     roomGames
 	now       func() time.Time
 	// host greets newcomers; hostBusy allows one AI host answer at a time.
 	host, hostBusy bool
@@ -118,6 +119,8 @@ func newRoom(compat bool) *room {
 func (r *room) run(ctx context.Context, idle time.Duration) {
 	timer := time.NewTimer(idle)
 	ticker := time.NewTicker(tickInterval)
+	gameTicker := time.NewTicker(gameTickEvery)
+	defer gameTicker.Stop()
 	defer close(r.done)
 	defer timer.Stop()
 	defer ticker.Stop()
@@ -139,6 +142,8 @@ func (r *room) run(ctx context.Context, idle time.Duration) {
 			r.tickFocus()
 			r.tickPals()
 			r.tickReplay()
+		case <-gameTicker.C:
+			r.settleGames()
 		case command := <-r.commands:
 			wasEmpty := len(r.players) == 0
 			command.run()
@@ -146,6 +151,7 @@ func (r *room) run(ctx context.Context, idle time.Duration) {
 				r.proximityDirty = false
 				r.updateProximity()
 			}
+			r.settleGames()
 			switch {
 			case wasEmpty && len(r.players) > 0:
 				timer.Stop()
@@ -220,6 +226,9 @@ func (r *room) join(c *client) error {
 	if r.focus.timer != nil {
 		r.send(c, message{"focus", r.focusState()})
 	}
+	if r.hasGames() {
+		r.send(c, r.gamesMessage())
+	}
 	if r.host {
 		r.hostGreet(c)
 	}
@@ -263,7 +272,7 @@ func (r *room) move(c *client, target point) {
 		return
 	}
 	dir := direction(player.position, target)
-	if dir == "" || !r.grid.free(target) || r.occupied(target, c.UserID) {
+	if dir == "" || !r.grid.free(target) || r.occupied(target, c.UserID) || !r.allowStep(c.UserID) {
 		r.rejectMove(c)
 		return
 	}
