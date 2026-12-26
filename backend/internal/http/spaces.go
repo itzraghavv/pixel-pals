@@ -47,11 +47,12 @@ func (s *Server) saveLayout(w http.ResponseWriter, r *http.Request) {
 	if !s.decode(w, r, &in) {
 		return
 	}
-	if e := s.Service.SaveLayout(r.Context(), chi.URLParam(r, "id"), user(r).Subject, in); e != nil {
+	version, e := s.Service.SaveLayout(r.Context(), chi.URLParam(r, "id"), user(r).Subject, in)
+	if e != nil {
 		s.fail(w, e)
 		return
 	}
-	s.json(w, 200, map[string]string{"message": "Layout saved"})
+	s.json(w, 200, map[string]string{"message": "Layout saved", "version": version})
 }
 func (s *Server) getSpace(w http.ResponseWriter, r *http.Request) {
 	space, e := s.Service.GetSpace(r.Context(), chi.URLParam(r, "id"), user(r).Subject)
@@ -71,7 +72,7 @@ func (s *Server) getSpace(w http.ResponseWriter, r *http.Request) {
 	if space.CreatorID == user(r).Subject {
 		role = "owner"
 	}
-	s.json(w, 200, map[string]any{"id": space.ID, "name": space.Name, "role": role, "replayEnabled": space.ReplayEnabled, "callsEnabled": s.AV != nil, "dimensions": service.Dim(space.Width, space.Height), "elements": out, "areas": areas})
+	s.json(w, 200, map[string]any{"id": space.ID, "name": space.Name, "role": role, "replayEnabled": space.ReplayEnabled, "callsEnabled": s.AV != nil, "dimensions": service.Dim(space.Width, space.Height), "elements": out, "areas": areas, "layoutVersion": service.LayoutVersion(space.Elements, space.Areas)})
 }
 func (s *Server) deleteSpace(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
