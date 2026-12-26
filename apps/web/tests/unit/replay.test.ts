@@ -33,6 +33,8 @@ describe("replay", () => {
     expect(frameAt(events, 3_000).chat.map((line) => line.text)).toEqual([
       "hi",
     ]);
+    // Someone may be called Host, so the page needs the ID to mark the AI's messages.
+    expect(frameAt(events, 3_000).chat[0]?.userId).toBe("ada");
     expect(frameAt(events, 1_000_000).people[0]).toMatchObject({ x: 3 });
     expect(frameAt(events, 1_001_000).people).toEqual([]);
   });

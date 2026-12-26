@@ -96,6 +96,10 @@ The [Caddyfile](../infra/caddy/Caddyfile) implements this for local and producti
 
 Focus rooms ([PRD 08](../apps/docs/08-focus-rooms-prd.md)) keep the shared timer and weekly leaderboard in Redis and daily totals in PostgreSQL. Pet companions ([PRD 09](../apps/docs/09-pals-prd.md)) live in the `pals` table, with care and chat cooldowns in Redis. Opt-in space replay ([PRD 10](../apps/docs/10-space-replay-prd.md)) is a Redis stream per space, kept for 24 hours. Records that could not be saved are counted in `realtime_background_writes_lost_total`, which raises the `BackgroundWritesLost` alert.
 
+### AI room host
+
+The AI host ([PRD 16](../apps/docs/16-ai-host-prd.md)) is off unless `AI_HOST_API_KEY` is set on the realtime service. **Setting it spends money on the Claude API**, and lets messages to everyone from the last 24 hours be sent to Anthropic when someone asks `@host` a question. `AI_HOST_DAILY_LIMIT` (default 100) caps model calls per UTC day across all nodes, and one person gets at most 20; 0 stops calls while leaving the greeting on. `AI_HOST_MODEL` defaults to `claude-opus-5-6`. It has only been tested against a fake API.
+
 Realtime `/metrics` exposes active connections, active room actors, message counters by direction, and a histogram for encoding and queuing broadcasts. Keep it on private routing. A graceful restart sends `error` with code `server-restart` and closes sockets with 1012 so clients can reconnect.
 
 ### Load checks

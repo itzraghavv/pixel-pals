@@ -40,6 +40,7 @@ type Repository interface {
 	AddPalXP(context.Context, db.AddPalXPParams) error
 	PetPal(context.Context, string) error
 	FeedPal(context.Context, string) error
+	ListChatMessages(context.Context, db.ListChatMessagesParams) ([]db.ListChatMessagesRow, error)
 	TrimChatMessages(context.Context, string) error
 }
 
@@ -54,6 +55,10 @@ type Options struct {
 	Care CareStore
 	// Replay keeps recorded events. Spaces are not recorded without it.
 	Replay ReplayStore
+	// Host answers "@host" questions with a paid model API. There is no AI host
+	// without both it and a budget.
+	Host       HostModel
+	HostBudget HostBudget
 }
 
 type ReplayStore interface {
@@ -97,6 +102,9 @@ type Server struct {
 	chatCtx     context.Context
 	cancelChats context.CancelFunc
 	drainOnce   sync.Once
+
+	hostWork  sync.WaitGroup
+	hostSlots chan struct{}
 }
 
 func NewServer(repo Repository, tokens auth.Tokens, options Options, log *slog.Logger) *Server {
@@ -105,6 +113,7 @@ func NewServer(repo Repository, tokens auth.Tokens, options Options, log *slog.L
 		repo: repo, tokens: tokens, options: options, log: log, metrics: newMetrics(),
 		ctx: ctx, cancel: cancel, rooms: make(map[string]*room), clients: make(map[*client]struct{}),
 		chats: make(chan chatRecord, chatQueueSize), chatsDone: make(chan struct{}),
+		hostSlots:  make(chan struct{}, maxHostInFlight),
 		chatQueued: make(map[string]int),
 	}
 	// Separate from ctx so queued messages survive the start of a shutdown.
@@ -139,6 +148,7 @@ func (s *Server) Shutdown() {
 	s.mu.Unlock()
 	s.connections.Wait()
 	s.roomWorkers.Wait()
+	s.hostWork.Wait()
 	s.drainOnce.Do(func() {
 		s.drainChats()
 		var draining sync.WaitGroup
@@ -255,6 +265,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 			var chat chatRequest
 			if json.Unmarshal(msg.Payload, &chat) == nil && chat.normalize() && chats.allow(time.Now()) {
 				r.call(s.ctx, func() { r.chat(c, chat) })
+				if chat.Channel == channelSpace {
+					s.askHost(r, join.SpaceID, c, chat.Text)
+				}
 			}
 		case "focus":
 			var request focusRequest
@@ -408,6 +421,7 @@ func (s *Server) getRoom(spaceID string) *room {
 	r.allowOverlap = s.options.AllowOverlap
 	r.proximityRadius = s.options.ProximityRadius
 	r.metrics = s.metrics
+	r.host = s.options.Host != nil && s.options.HostBudget != nil
 	r.saveChat = func(chat chatMessage) { s.queueChat(chatRecord{spaceID, chat}) }
 	s.bindFocus(r, spaceID)
 	s.bindPals(r)
