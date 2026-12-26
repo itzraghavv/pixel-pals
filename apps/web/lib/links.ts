@@ -4,7 +4,10 @@ export const HOST_ID = "ai-host";
 type Part = { text: string; href?: string };
 
 /** The AI host can be talked into repeating an address, so its links stay plain text. */
-export function messageParts(message: { userId: string; text: string }): Part[] {
+export function messageParts(message: {
+  userId: string;
+  text: string;
+}): Part[] {
   return message.userId === HOST_ID
     ? [{ text: message.text }]
     : splitLinks(message.text);
