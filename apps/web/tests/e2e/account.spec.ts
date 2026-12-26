@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { createSpace, newPerson, PASSWORD } from "./helpers";
+import { expect } from "@playwright/test";
+import { createSpace, newPerson, PASSWORD, test } from "./helpers";
 
 test("forms validate, sessions survive a reload and signing out ends them", async ({
   browser,
