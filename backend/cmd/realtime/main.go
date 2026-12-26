@@ -66,6 +66,7 @@ func run(log *slog.Logger) error {
 		Focus:  activity.Focus{Client: redisClient},
 		Care:   activity.Care{Client: redisClient},
 		Replay: activity.Replay{Client: redisClient},
+		Desks:  store.New(pool),
 	}
 	if c.HostKey != "" {
 		host := aihost.New(c.HostKey, c.HostModel)
