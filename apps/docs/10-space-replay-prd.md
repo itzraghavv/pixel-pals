@@ -16,7 +16,7 @@
 
 - Recording is **off** for every space until its owner switches it on.
 - While on, everyone inside sees **Recording for replay**.
-- **Private areas are never recorded**: a person inside one is absent from the replay.
+- **Private areas are never recorded**: a person inside one is absent from the replay. What they write to the whole space is still recorded with their name, because everyone saw it, and the replay page says so.
 - Only movement and space-wide chat are recorded.
 - The owner and members can watch, including members who joined after the recorded time.
 - Switching recording off erases everything recorded.
