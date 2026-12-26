@@ -102,6 +102,26 @@ func TestRealtimeOutboxContract(t *testing.T) {
 		t.Fatalf("group = %q", group.GroupID)
 	}
 
+	// Live chat reaches history through the asynchronous writer.
+	if err := conn.WriteJSON(map[string]any{"type": "chat", "payload": map[string]string{"text": "<b>hi</b>\x00"}}); err != nil {
+		t.Fatal(err)
+	}
+	var live struct{ ID, Text, Channel string }
+	read("chat", &live)
+	for {
+		history, more, err := svc.Messages(ctx, id, owner, "", 50)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(history) == 1 {
+			if history[0].ID != live.ID || history[0].Body != "<b>hi</b>" || live.Text != history[0].Body || live.Channel != "space" || more {
+				t.Fatalf("history = %+v, live = %+v", history, live)
+			}
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+
 	deliverCtx, stop := context.WithCancel(ctx)
 	deliverDone := make(chan struct{})
 	go func() { defer close(deliverDone); platform.DeliverEvents(deliverCtx, repo, redisClient, log) }()

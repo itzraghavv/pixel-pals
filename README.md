@@ -2,7 +2,7 @@
 
 A small realtime 2D world where position provides context: walk up to people and chat with whoever is nearby. This is an infrastructure and learning project built around a Go HTTP API, a stateful realtime service, and a Next.js client.
 
-The HTTP API and realtime service implement their P0/P1 scope. The web app is currently a starter. A playable client, chat history, and proximity A/V remain upcoming milestones. See the [product requirements](apps/docs/PRD.md) and [roadmap](apps/docs/06-roadmap.md).
+The HTTP API and realtime service implement their P0/P1 scope, including space, nearby and direct text chat with space history. The web app is currently a starter. A playable client and proximity A/V remain upcoming milestones. See the [product requirements](apps/docs/PRD.md) and [roadmap](apps/docs/06-roadmap.md).
 
 ## Backend
 

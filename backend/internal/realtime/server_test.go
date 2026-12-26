@@ -47,6 +47,10 @@ func (fixtureRepo) BulkMetadata(context.Context, []string) ([]db.BulkMetadataRow
 	return nil, nil
 }
 
+func (fixtureRepo) CreateChatMessages(context.Context, db.CreateChatMessagesParams) error { return nil }
+
+func (fixtureRepo) TrimChatMessages(context.Context, string) error { return nil }
+
 func startFixture(t *testing.T) (*Server, string, auth.Tokens) {
 	t.Helper()
 	return startWithRepo(t, fixtureRepo{})

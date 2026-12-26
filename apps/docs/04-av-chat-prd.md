@@ -1,6 +1,6 @@
 # 04 — Chat & Audio/Video PRD
 
-**Status:** Draft · **Components:** `realtime`, `api`, LiveKit, `web`
+**Status:** Text chat server implemented; web UI and A/V not started · **Components:** `realtime`, `api`, LiveKit, `web`
 
 > **Scope note:** Text chat (§4.2) is **core** and ships with the proximity milestone. Audio/video (§3, §4.1) is a **stretch goal**: it's built only after the infra milestones and the chosen unique features, and the requirement priorities below are relative to that stretch milestone.
 
@@ -60,6 +60,11 @@ One LiveKit room per space; proximity is enforced by **selective subscription**.
 | CHAT-02 | P1 | Persist last 200 messages per space; `GET /api/v1/space/{id}/messages?before=` for history. |
 | CHAT-03 | P1 | Server sanitises/escapes; client renders as plain text with URL autolinking. |
 | CHAT-04 | P2 | "Nearby" chat channel scoped to proximity group; direct messages. |
+
+**Implementation (2026-12-22):** The server side of CHAT-01 to CHAT-04 is done; see the
+[backend runbook](../../backend/README.md#chat). Only space-wide chat is persisted, because every
+member can read history. The server strips control characters and leaves markup as is; plain-text
+rendering and URL autolinking belong to the web client ([03](./03-frontend-prd.md)).
 
 ## 5. Acceptance criteria
 

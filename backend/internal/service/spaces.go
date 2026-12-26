@@ -105,14 +105,21 @@ func AuthorizeSpace(ctx context.Context, q interface {
 	return space, err
 }
 
-func (s *Service) GetSpace(ctx context.Context, id, uid string) (db.Space, []db.GetSpaceElementsRow, error) {
+// accessible loads a space the user owns or belongs to, mapping denials to API errors.
+func (s *Service) accessible(ctx context.Context, id, uid string) (db.Space, error) {
 	space, e := AuthorizeSpace(ctx, s.Repo, id, uid)
 	switch {
 	case Missing(e):
-		return space, nil, s.spaceMissing()
+		return space, s.spaceMissing()
 	case errors.Is(e, ErrSpaceMembership):
-		return space, nil, Fail(403, "NOT_MEMBER", "Space membership required")
-	case e != nil:
+		return space, Fail(403, "NOT_MEMBER", "Space membership required")
+	}
+	return space, e
+}
+
+func (s *Service) GetSpace(ctx context.Context, id, uid string) (db.Space, []db.GetSpaceElementsRow, error) {
+	space, e := s.accessible(ctx, id, uid)
+	if e != nil {
 		return space, nil, e
 	}
 	els, e := s.Repo.GetSpaceElements(ctx, id)

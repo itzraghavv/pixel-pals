@@ -20,7 +20,9 @@ import (
 	"github.com/itzraghavv/pixel-pals/backend/internal/auth"
 	"github.com/itzraghavv/pixel-pals/backend/internal/service"
 	"github.com/itzraghavv/pixel-pals/backend/internal/store"
+	"github.com/itzraghavv/pixel-pals/backend/internal/store/db"
 	"github.com/itzraghavv/pixel-pals/backend/migrations"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
@@ -175,6 +177,7 @@ func TestAPIContract(t *testing.T) {
 		t.Fatal(space)
 	}
 	request("GET", path, "", stranger, 403)
+	request("GET", path+"/messages", "", stranger, 403)
 	request("DELETE", path, "", stranger, 403)
 	request("GET", "/api/v1/space/missing", "", owner, 400)
 	s.Service.Compat = false
@@ -199,6 +202,34 @@ func TestAPIContract(t *testing.T) {
 	request("POST", accept, "", stranger, 200)
 	request("POST", accept, "", stranger, 200)
 	request("GET", path, "", stranger, 200)
+	// Only the newest 200 messages survive, and pages walk back without gaps.
+	for i := range 205 {
+		if e := s.Service.Repo.CreateChatMessages(context.Background(), db.CreateChatMessagesParams{Ids: []string{fmt.Sprintf("m%03d", i)}, SpaceID: spaceID, UserIds: []string{ownerID}, Bodies: []string{"hello"}, CreatedAts: []pgtype.Timestamptz{{Time: time.Now(), Valid: true}}}); e != nil {
+			t.Fatal(e)
+		}
+	}
+	if e := s.Service.Repo.TrimChatMessages(context.Background(), spaceID); e != nil {
+		t.Fatal(e)
+	}
+	before, next := "", 204
+	for more := true; more; {
+		page, _ := request("GET", path+"/messages?limit=75&before="+before, "", stranger, 200)
+		messages := page["messages"].([]any)
+		for i := len(messages) - 1; i >= 0; i-- {
+			m := messages[i].(map[string]any)
+			if m["id"] != fmt.Sprintf("m%03d", next) || m["username"] != "owner" || m["text"] != "hello" {
+				t.Fatal(m, next)
+			}
+			next--
+		}
+		before, more = messages[0].(map[string]any)["id"].(string), page["hasMore"].(bool)
+	}
+	if next != 4 {
+		t.Fatal("history not trimmed to 200", next)
+	}
+	request("GET", path+"/messages?limit=101", "", owner, 400)
+	request("GET", path+"/messages?before=%00", "", owner, 400)
+	request("GET", "/api/v1/space/missing/messages", "", owner, 400)
 	request("DELETE", path, "", stranger, 403)
 	request("POST", "/api/v1/invites/invalid/accept", "", stranger, 404)
 	request("DELETE", path, "", owner, 200)

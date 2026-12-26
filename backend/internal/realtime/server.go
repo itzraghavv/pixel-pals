@@ -6,10 +6,8 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"strings"
 	"sync"
 	"time"
-	"unicode/utf8"
 
 	"github.com/gorilla/websocket"
 	"github.com/itzraghavv/pixel-pals/backend/internal/auth"
@@ -32,6 +30,8 @@ type Repository interface {
 	IsMember(context.Context, db.IsMemberParams) (bool, error)
 	UserByID(context.Context, string) (db.User, error)
 	BulkMetadata(context.Context, []string) ([]db.BulkMetadataRow, error)
+	CreateChatMessages(context.Context, db.CreateChatMessagesParams) error
+	TrimChatMessages(context.Context, string) error
 }
 
 type Options struct {
@@ -56,6 +56,14 @@ type Server struct {
 	clients     map[*client]struct{}
 	connections sync.WaitGroup
 	roomWorkers sync.WaitGroup
+
+	chats       chan chatRecord
+	chatsDone   chan struct{}
+	chatMu      sync.Mutex
+	chatQueued  map[string]int // messages waiting to be saved, by space
+	chatCtx     context.Context
+	cancelChats context.CancelFunc
+	drainOnce   sync.Once
 }
 
 func NewServer(repo Repository, tokens auth.Tokens, options Options, log *slog.Logger) *Server {
@@ -63,7 +71,12 @@ func NewServer(repo Repository, tokens auth.Tokens, options Options, log *slog.L
 	s := &Server{
 		repo: repo, tokens: tokens, options: options, log: log, metrics: newMetrics(),
 		ctx: ctx, cancel: cancel, rooms: make(map[string]*room), clients: make(map[*client]struct{}),
+		chats: make(chan chatRecord, chatQueueSize), chatsDone: make(chan struct{}),
+		chatQueued: make(map[string]int),
 	}
+	// Separate from ctx so queued messages survive the start of a shutdown.
+	s.chatCtx, s.cancelChats = context.WithCancel(context.Background())
+	go s.writeChats()
 	s.upgrader.HandshakeTimeout = writeTimeout
 	s.upgrader.CheckOrigin = func(r *http.Request) bool {
 		originsSent := r.Header.Values("Origin")
@@ -92,6 +105,7 @@ func (s *Server) Shutdown() {
 	s.mu.Unlock()
 	s.connections.Wait()
 	s.roomWorkers.Wait()
+	s.drainOnce.Do(s.drainChats)
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, req *http.Request) {
@@ -192,12 +206,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 			}
 			r.call(s.ctx, func() { r.move(c, point{*target.X, *target.Y}) })
 		case "chat":
-			var chat struct {
-				Text string `json:"text"`
-			}
-			if json.Unmarshal(msg.Payload, &chat) == nil && strings.TrimSpace(chat.Text) != "" &&
-				utf8.RuneCountInString(chat.Text) <= 500 && chats.allow(time.Now()) {
-				r.call(s.ctx, func() { r.chat(c, chat.Text) })
+			var chat chatRequest
+			if json.Unmarshal(msg.Payload, &chat) == nil && chat.normalize() && chats.allow(time.Now()) {
+				r.call(s.ctx, func() { r.chat(c, chat) })
 			}
 		case "ping":
 			var ping struct {
@@ -331,6 +342,7 @@ func (s *Server) getRoom(spaceID string) *room {
 	r.allowOverlap = s.options.AllowOverlap
 	r.proximityRadius = s.options.ProximityRadius
 	r.metrics = s.metrics
+	r.saveChat = func(chat chatMessage) { s.queueChat(chatRecord{spaceID, chat}) }
 	s.rooms[spaceID] = r
 	s.roomWorkers.Add(1)
 	s.metrics.rooms.Inc()
