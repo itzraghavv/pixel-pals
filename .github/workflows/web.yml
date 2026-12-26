@@ -15,3 +15,4 @@ jobs:
       - run: npm install --global pnpm@11.25.0
       - run: pnpm install --frozen-lockfile
       - run: pnpm turbo run lint check-types build
+      - run: pnpm --filter web test

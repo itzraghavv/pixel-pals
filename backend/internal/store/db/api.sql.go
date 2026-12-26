@@ -55,6 +55,24 @@ func (q *Queries) BulkMetadata(ctx context.Context, dollar_1 []string) ([]BulkMe
 	return items, nil
 }
 
+const clearSpaceAreas = `-- name: ClearSpaceAreas :exec
+DELETE FROM space_area_tiles WHERE space_id=$1
+`
+
+func (q *Queries) ClearSpaceAreas(ctx context.Context, spaceID string) error {
+	_, err := q.db.Exec(ctx, clearSpaceAreas, spaceID)
+	return err
+}
+
+const clearSpaceElements = `-- name: ClearSpaceElements :exec
+DELETE FROM space_elements WHERE space_id=$1
+`
+
+func (q *Queries) ClearSpaceElements(ctx context.Context, spaceID string) error {
+	_, err := q.db.Exec(ctx, clearSpaceElements, spaceID)
+	return err
+}
+
 const consumeRefresh = `-- name: ConsumeRefresh :one
 UPDATE refresh_tokens SET revoked_at=now() WHERE token_hash=$1 AND revoked_at IS NULL AND expires_at>now() RETURNING user_id
 `
@@ -212,6 +230,29 @@ func (q *Queries) CreatePlacement(ctx context.Context, arg CreatePlacementParams
 	return err
 }
 
+const createPlacements = `-- name: CreatePlacements :exec
+INSERT INTO space_elements(id,space_id,element_id,x,y) SELECT unnest($1::text[]),$2::text,unnest($3::text[]),unnest($4::int[]),unnest($5::int[])
+`
+
+type CreatePlacementsParams struct {
+	Ids        []string
+	SpaceID    string
+	ElementIds []string
+	Xs         []int32
+	Ys         []int32
+}
+
+func (q *Queries) CreatePlacements(ctx context.Context, arg CreatePlacementsParams) error {
+	_, err := q.db.Exec(ctx, createPlacements,
+		arg.Ids,
+		arg.SpaceID,
+		arg.ElementIds,
+		arg.Xs,
+		arg.Ys,
+	)
+	return err
+}
+
 const createRefresh = `-- name: CreateRefresh :exec
 INSERT INTO refresh_tokens(id,user_id,token_hash,expires_at) VALUES($1,$2,$3,$4)
 `
@@ -254,6 +295,27 @@ func (q *Queries) CreateSpace(ctx context.Context, arg CreateSpaceParams) error 
 		arg.Height,
 		arg.ThumbnailUrl,
 		arg.CreatorID,
+	)
+	return err
+}
+
+const createSpaceAreas = `-- name: CreateSpaceAreas :exec
+INSERT INTO space_area_tiles(space_id,x,y,area_id) SELECT $1::text,unnest($2::int[]),unnest($3::int[]),unnest($4::text[])
+`
+
+type CreateSpaceAreasParams struct {
+	SpaceID string
+	Xs      []int32
+	Ys      []int32
+	AreaIds []string
+}
+
+func (q *Queries) CreateSpaceAreas(ctx context.Context, arg CreateSpaceAreasParams) error {
+	_, err := q.db.Exec(ctx, createSpaceAreas,
+		arg.SpaceID,
+		arg.Xs,
+		arg.Ys,
+		arg.AreaIds,
 	)
 	return err
 }
@@ -657,6 +719,38 @@ func (q *Queries) ListMaps(ctx context.Context) ([]Map, error) {
 			&i.Width,
 			&i.Height,
 			&i.ThumbnailUrl,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSharedSpaces = `-- name: ListSharedSpaces :many
+SELECT s.id, s.name, s.width, s.height, s.thumbnail_url, s.creator_id, s.created_at FROM spaces s JOIN space_members m ON m.space_id=s.id WHERE m.user_id=$1 AND s.creator_id<>$1 ORDER BY s.id
+`
+
+func (q *Queries) ListSharedSpaces(ctx context.Context, userID string) ([]Space, error) {
+	rows, err := q.db.Query(ctx, listSharedSpaces, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Space{}
+	for rows.Next() {
+		var i Space
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Width,
+			&i.Height,
+			&i.ThumbnailUrl,
+			&i.CreatorID,
+			&i.CreatedAt,
 		); err != nil {
 			return nil, err
 		}

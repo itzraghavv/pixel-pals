@@ -98,6 +98,8 @@ func (s *Server) Router() http.Handler {
 			r.Get("/user/metadata/bulk", s.bulkMetadata)
 			r.Post("/space", s.createSpace)
 			r.Get("/space/all", s.listSpaces)
+			r.Get("/space/shared", s.sharedSpaces)
+			r.Put("/space/{id}/layout", s.saveLayout)
 			r.Post("/space/element", s.addPlacement)
 			r.Delete("/space/element", s.removePlacement)
 			r.Get("/space/{id}", s.getSpace)

@@ -39,6 +39,8 @@ For the first admin, sign up in the app, then run from `infra/compose`:
 docker compose --env-file .env --env-file .release -f compose.prod.yaml run --rm --entrypoint /palsctl migrate promote-admin <username>
 ```
 
+Then sign out and in again, choose **Open the catalogue** and add at least one avatar. Until there is one, nobody else can get past the avatar page.
+
 ### Backups
 
 The `backup` service saves a dump to `BACKUP_DIR` when it starts and every 24 hours, and deletes dumps older than seven days. Copy that folder off the server as well.

@@ -117,13 +117,28 @@ func (s *Service) accessible(ctx context.Context, id, uid string) (db.Space, err
 	return space, e
 }
 
-func (s *Service) GetSpace(ctx context.Context, id, uid string) (db.Space, []db.GetSpaceElementsRow, error) {
+// SpaceDetail is a space with everything needed to draw it.
+type SpaceDetail struct {
+	db.Space
+	Elements []db.GetSpaceElementsRow
+	Areas    []db.GetSpaceAreaTilesRow
+}
+
+func (s *Service) SharedSpaces(ctx context.Context, uid string) ([]db.Space, error) {
+	return s.Repo.ListSharedSpaces(ctx, uid)
+}
+
+func (s *Service) GetSpace(ctx context.Context, id, uid string) (SpaceDetail, error) {
 	space, e := s.accessible(ctx, id, uid)
 	if e != nil {
-		return space, nil, e
+		return SpaceDetail{}, e
 	}
 	els, e := s.Repo.GetSpaceElements(ctx, id)
-	return space, els, e
+	if e != nil {
+		return SpaceDetail{}, e
+	}
+	areas, e := s.Repo.GetSpaceAreaTiles(ctx, id)
+	return SpaceDetail{space, els, areas}, e
 }
 
 func (s *Service) DeleteSpace(ctx context.Context, id, uid string) error {

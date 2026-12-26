@@ -4,8 +4,8 @@
 
 **Implementation (2026-11-03):** The Go HTTP API foundation and P0/P1 backend
 features are available; see the [backend runbook](../../backend/README.md).
-Realtime, chat and the playable web client remain separate milestones. The
-engineering success metrics below have not yet been established by load tests.
+Realtime, text chat and the [web client](../web/README.md) are implemented too.
+The engineering success metrics below have not yet been established by load tests.
 
 ## 1. What Pixel Pals is
 
