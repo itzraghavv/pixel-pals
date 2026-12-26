@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -64,8 +65,10 @@ func (r Replay) Append(ctx context.Context, spaceID string, event ReplayEvent) e
 // Read returns up to limit events after the given ID, oldest first.
 func (r Replay) Read(ctx context.Context, spaceID, after string, limit int64) ([]StoredReplayEvent, error) {
 	// An idle stream is not trimmed by writes, so apply the retention here too.
-	start := strconv.FormatInt(time.Now().Add(-ReplayRetention).UnixMilli(), 10)
-	if after != "" {
+	oldest := time.Now().Add(-ReplayRetention).UnixMilli()
+	start := strconv.FormatInt(oldest, 10)
+	written, _, _ := strings.Cut(after, "-")
+	if at, err := strconv.ParseInt(written, 10, 64); err == nil && at >= oldest {
 		start = "(" + after
 	}
 	rows, err := r.Client.XRangeN(ctx, replayKey(spaceID), start, "+", limit).Result()

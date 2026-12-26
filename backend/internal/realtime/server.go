@@ -23,6 +23,8 @@ const (
 	pongTimeout  = 45 * time.Second
 	writeTimeout = 5 * time.Second
 	roomIdle     = 60 * time.Second
+
+	focusLoadTimeout = 500 * time.Millisecond
 )
 
 type Repository interface {
@@ -32,7 +34,7 @@ type Repository interface {
 	IsMember(context.Context, db.IsMemberParams) (bool, error)
 	UserByID(context.Context, string) (db.User, error)
 	BulkMetadata(context.Context, []string) ([]db.BulkMetadataRow, error)
-	CreateChatMessage(context.Context, db.CreateChatMessageParams) error
+	CreateChatMessages(context.Context, db.CreateChatMessagesParams) error
 	AddFocusSeconds(context.Context, db.AddFocusSecondsParams) error
 	GetPal(context.Context, string) (db.Pal, error)
 	AddPalXP(context.Context, db.AddPalXPParams) error
@@ -49,7 +51,7 @@ type Options struct {
 	ProximityRadius int
 	// Focus stores shared timers and leaderboards. Focus rooms are off without it.
 	Focus FocusStore
-	// Care limits the experience from petting and feeding. Care earns none without it.
+	// Care limits the experience from petting, feeding and chat. Care earns none without it.
 	Care CareStore
 	// Replay keeps recorded events. Spaces are not recorded without it.
 	Replay ReplayStore
@@ -68,6 +70,7 @@ type ReplayStore interface {
 
 type CareStore interface {
 	Claim(ctx context.Context, carer, owner, action string) (bool, error)
+	ClaimChat(ctx context.Context, userID string) (bool, error)
 }
 
 type FocusStore interface {
@@ -92,9 +95,12 @@ type Server struct {
 	connections sync.WaitGroup
 	roomWorkers sync.WaitGroup
 
-	tasks       tasks
+	tasks       *tasks
+	recordings  *tasks // apart, because footsteps are many and must not push out other records
 	chats       chan chatRecord
 	chatsDone   chan struct{}
+	chatMu      sync.Mutex
+	chatQueued  map[string]int // messages waiting to be saved, by space
 	chatCtx     context.Context
 	cancelChats context.CancelFunc
 	drainOnce   sync.Once
@@ -109,12 +115,13 @@ func NewServer(repo Repository, tokens auth.Tokens, options Options, log *slog.L
 		repo: repo, tokens: tokens, options: options, log: log, metrics: newMetrics(),
 		ctx: ctx, cancel: cancel, rooms: make(map[string]*room), clients: make(map[*client]struct{}),
 		chats: make(chan chatRecord, chatQueueSize), chatsDone: make(chan struct{}),
-		hostSlots: make(chan struct{}, maxHostInFlight),
+		hostSlots:  make(chan struct{}, maxHostInFlight),
+		chatQueued: make(map[string]int),
 	}
 	// Separate from ctx so queued messages survive the start of a shutdown.
 	s.chatCtx, s.cancelChats = context.WithCancel(context.Background())
 	go s.writeChats()
-	s.startTasks()
+	s.tasks, s.recordings = s.startTasks(), s.startTasks()
 	s.upgrader.HandshakeTimeout = writeTimeout
 	s.upgrader.CheckOrigin = func(r *http.Request) bool {
 		originsSent := r.Header.Values("Origin")
@@ -146,7 +153,11 @@ func (s *Server) Shutdown() {
 	s.hostWork.Wait()
 	s.drainOnce.Do(func() {
 		s.drainChats()
-		s.drainTasks()
+		var draining sync.WaitGroup
+		for _, t := range []*tasks{s.tasks, s.recordings} {
+			draining.Go(t.drain)
+		}
+		draining.Wait()
 	})
 }
 
@@ -524,6 +535,7 @@ func (s *Server) bindFocus(r *room, spaceID string) {
 	if store == nil {
 		return
 	}
+	r.focus.reload = func() { go s.reloadFocus(r, spaceID) }
 	r.focus.save = func(timer *activity.FocusTimer) {
 		s.later(func(ctx context.Context) error { return store.SetTimer(ctx, spaceID, timer) })
 	}
@@ -538,13 +550,17 @@ func (s *Server) bindFocus(r *room, spaceID string) {
 	}
 }
 
-// loadFocus restores a timer that outlived its room. Failing to must not block joining.
+// loadFocus restores a timer that outlived its room. Redis must not hold up joining, so a slow
+// or failed read is repeated in the background.
 func (s *Server) loadFocus(ctx context.Context, r *room, spaceID string) {
 	if s.options.Focus == nil {
 		return
 	}
+	ctx, cancel := context.WithTimeout(ctx, focusLoadTimeout)
+	defer cancel()
 	timer, err := s.options.Focus.Timer(ctx, spaceID)
 	if err != nil {
+		r.focus.pending = true
 		s.log.Warn("could not load focus timer", "space_id", spaceID, "error", err)
 		return
 	}
@@ -565,25 +581,45 @@ func (s *Server) bindPals(r *room) {
 			return s.repo.FeedPal(ctx, userID)
 		})
 	}
+	if s.options.Care == nil {
+		return
+	}
+	r.claimChat = func(userID string, earned func()) {
+		s.later(func(ctx context.Context) error {
+			first, err := s.options.Care.ClaimChat(ctx, userID)
+			if first {
+				r.call(s.ctx, earned)
+			}
+			return err
+		})
+	}
 }
 
-// care runs on the connection goroutine, so asking Redis never stalls the room.
+// care asks Redis away from the connection, so its own movement never waits for the answer.
 func (s *Server) care(r *room, c *client, request palRequest) {
 	happened := false
 	r.call(s.ctx, func() { happened = r.care(c, request) })
 	if !happened || s.options.Care == nil {
 		return
 	}
+	s.later(func(ctx context.Context) error {
+		first, err := s.options.Care.Claim(ctx, c.UserID, request.UserID, request.Action)
+		if first {
+			r.call(s.ctx, func() { r.rewardCare(request.UserID) })
+		}
+		return err
+	})
+}
+
+func (s *Server) reloadFocus(r *room, spaceID string) {
 	ctx, cancel := context.WithTimeout(s.ctx, taskTimeout)
 	defer cancel()
-	first, err := s.options.Care.Claim(ctx, c.UserID, request.UserID, request.Action)
+	timer, err := s.options.Focus.Timer(ctx, spaceID)
 	if err != nil {
-		s.log.Warn("could not check pal care cooldown", "error", err)
+		s.log.Warn("could not load focus timer", "space_id", spaceID, "error", err)
 		return
 	}
-	if first {
-		r.call(s.ctx, func() { r.rewardCare(request.UserID) })
-	}
+	r.call(s.ctx, func() { r.focusLoaded(timer) })
 }
 
 func (s *Server) bindReplay(r *room, spaceID string) {
@@ -592,9 +628,9 @@ func (s *Server) bindReplay(r *room, spaceID string) {
 		return
 	}
 	r.replay.append = func(event activity.ReplayEvent) {
-		s.later(func(ctx context.Context) error { return store.Append(ctx, spaceID, event) })
+		s.enqueue(s.recordings, func(ctx context.Context) error { return store.Append(ctx, spaceID, event) })
 	}
 	r.replay.erase = func() {
-		s.later(func(ctx context.Context) error { return store.Delete(ctx, spaceID) })
+		s.enqueue(s.recordings, func(ctx context.Context) error { return store.Delete(ctx, spaceID) })
 	}
 }

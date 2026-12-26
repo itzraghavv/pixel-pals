@@ -113,6 +113,22 @@ func (q *Queries) ConsumeRefresh(ctx context.Context, tokenHash string) (string,
 	return user_id, err
 }
 
+const countSpaceElement = `-- name: CountSpaceElement :one
+SELECT count(*) FROM space_elements WHERE space_id=$1 AND element_id=$2
+`
+
+type CountSpaceElementParams struct {
+	SpaceID   string
+	ElementID string
+}
+
+func (q *Queries) CountSpaceElement(ctx context.Context, arg CountSpaceElementParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countSpaceElement, arg.SpaceID, arg.ElementID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createAvatar = `-- name: CreateAvatar :exec
 INSERT INTO avatars(id,name,image_url) VALUES($1,$2,$3)
 `
@@ -128,25 +144,26 @@ func (q *Queries) CreateAvatar(ctx context.Context, arg CreateAvatarParams) erro
 	return err
 }
 
-const createChatMessage = `-- name: CreateChatMessage :exec
-INSERT INTO chat_messages(id,space_id,user_id,body,created_at) VALUES($1,$2,$3,$4,$5)
+const createChatMessages = `-- name: CreateChatMessages :exec
+INSERT INTO chat_messages(id,space_id,user_id,body,created_at)
+SELECT unnest($1::text[]), $2::text, unnest($3::text[]), unnest($4::text[]), unnest($5::timestamptz[])
 `
 
-type CreateChatMessageParams struct {
-	ID        string
-	SpaceID   string
-	UserID    string
-	Body      string
-	CreatedAt pgtype.Timestamptz
+type CreateChatMessagesParams struct {
+	Ids        []string
+	SpaceID    string
+	UserIds    []string
+	Bodies     []string
+	CreatedAts []pgtype.Timestamptz
 }
 
-func (q *Queries) CreateChatMessage(ctx context.Context, arg CreateChatMessageParams) error {
-	_, err := q.db.Exec(ctx, createChatMessage,
-		arg.ID,
+func (q *Queries) CreateChatMessages(ctx context.Context, arg CreateChatMessagesParams) error {
+	_, err := q.db.Exec(ctx, createChatMessages,
+		arg.Ids,
 		arg.SpaceID,
-		arg.UserID,
-		arg.Body,
-		arg.CreatedAt,
+		arg.UserIds,
+		arg.Bodies,
+		arg.CreatedAts,
 	)
 	return err
 }
@@ -1082,22 +1099,6 @@ type SetSpaceReplayParams struct {
 func (q *Queries) SetSpaceReplay(ctx context.Context, arg SetSpaceReplayParams) error {
 	_, err := q.db.Exec(ctx, setSpaceReplay, arg.ID, arg.ReplayEnabled)
 	return err
-}
-
-const spaceUsesElement = `-- name: SpaceUsesElement :one
-SELECT EXISTS(SELECT 1 FROM space_elements WHERE space_id=$1 AND element_id=$2)
-`
-
-type SpaceUsesElementParams struct {
-	SpaceID   string
-	ElementID string
-}
-
-func (q *Queries) SpaceUsesElement(ctx context.Context, arg SpaceUsesElementParams) (bool, error) {
-	row := q.db.QueryRow(ctx, spaceUsesElement, arg.SpaceID, arg.ElementID)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
 }
 
 const trimChatMessages = `-- name: TrimChatMessages :exec

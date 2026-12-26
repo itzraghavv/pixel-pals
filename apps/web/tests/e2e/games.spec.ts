@@ -75,6 +75,7 @@ test("people play tic-tac-toe, a quiz and tag", async ({ browser }) => {
   await tag.getByRole("button", { name: "Start tag" }).click();
   await expect(tag.getByRole("status")).toContainText("s left");
   await expect(bobTag.getByRole("status")).toContainText("s left");
+  await expect(tag.getByText(/^[1-9]\d*s as it$/)).toHaveCount(1);
   await ada.page.screenshot({ path: "test-results/games-tag.png" });
   // With two players, one leaving ends the round.
   await bobTag.getByRole("button", { name: "Leave tag" }).click();

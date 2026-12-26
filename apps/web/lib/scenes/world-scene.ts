@@ -28,9 +28,11 @@ type Actor = {
   /** Where the pal is heading: the tile its owner just left. */
   palAt: { x: number; y: number };
   emote: Phaser.GameObjects.Text | null;
+  tile: string;
 };
 
 const PAL_SIZE = TILE * 0.75;
+const EMOTE_Y = -68;
 
 /** Draws a WorldSession. It never changes the session except for click-to-walk. */
 export class WorldScene extends TileScene {
@@ -109,6 +111,7 @@ export class WorldScene extends TileScene {
     if (phase !== this.focusPhase) this.paintLabels();
     for (const actor of this.actors.values()) {
       actor.body.setDepth(10.5 + actor.body.y);
+      if (actor.emote) this.placeEmote(actor.body, actor.emote);
       // A small hop while the owner walks.
       actor.pal
         ?.setDepth(10.4 + actor.pal.y)
@@ -190,6 +193,9 @@ export class WorldScene extends TileScene {
     const y = (player.y + 1) * TILE;
     this.tweens.killTweensOf(actor.body);
     const from = { x: actor.body.x, y: actor.body.y };
+    const tile = `${player.x},${player.y}`;
+    const moved = tile !== actor.tile;
+    actor.tile = tile;
     const distance = Math.max(
       Math.abs(actor.body.x - x),
       Math.abs(actor.body.y - y),
@@ -205,7 +211,8 @@ export class WorldScene extends TileScene {
     // Outlast the tween slightly so held keys walk without a standing frame.
     actor.walkingUntil = this.time.now + duration + 60;
     this.tweens.add({ targets: actor.body, x, y, duration });
-    this.movePal(actor, from, duration);
+    // Turning towards a wall mid-step must not pull the pal under its owner.
+    if (moved) this.movePal(actor, from, duration);
   }
 
   private addActor(player: Player): Actor {
@@ -235,6 +242,7 @@ export class WorldScene extends TileScene {
       pal: null,
       palAt: { x: 0, y: 0 },
       emote: null,
+      tile: `${player.x},${player.y}`,
     };
     body.setPosition((player.x + 0.5) * TILE, (player.y + 1) * TILE);
     this.actors.set(player.userId, actor);
@@ -332,6 +340,20 @@ export class WorldScene extends TileScene {
     }
   }
 
+  /** Above the name, or beside the avatar where the map has no room above. */
+  private placeEmote(
+    body: Phaser.GameObjects.Container,
+    emote: Phaser.GameObjects.Text,
+  ): void {
+    const lowest = this.cameras.main.getBounds().y - body.y + emote.height;
+    if (lowest <= EMOTE_Y + 4) {
+      emote.setPosition(0, EMOTE_Y);
+      return;
+    }
+    const side = body.x + TILE * 1.5 > this.size.width * TILE ? -1 : 1;
+    emote.setPosition(side * TILE, lowest);
+  }
+
   /** Pops each new reaction above its sender's name, and removes expired ones. */
   private paintEmotes(previous: RoomState["emotes"]): void {
     const { emotes } = this.session.store.getState();
@@ -345,7 +367,7 @@ export class WorldScene extends TileScene {
       const emote = emotes[id];
       if (!emote) continue;
       actor.emote = this.add
-        .text(0, -68, emote.emoji, {
+        .text(0, EMOTE_Y, emote.emoji, {
           fontFamily: UI_FONT,
           fontSize: "20px",
           color: "#1d2b3a",

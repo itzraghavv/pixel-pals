@@ -4,6 +4,7 @@ package httpapi
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/itzraghavv/pixel-pals/backend/internal/service"
 	"github.com/itzraghavv/pixel-pals/backend/internal/store"
 	"github.com/itzraghavv/pixel-pals/backend/internal/store/db"
+	"github.com/redis/go-redis/v9"
 )
 
 func TestReplayStreamAndSetting(t *testing.T) {
@@ -55,6 +57,16 @@ func TestReplayStreamAndSetting(t *testing.T) {
 	rest, err := replay.Read(ctx, space, first[1].ID, 2)
 	if err != nil || len(rest) != 1 || rest[0].Type != "leave" {
 		t.Fatalf("second page = %+v, %v", rest, err)
+	}
+	// A stream nobody writes to keeps old events, but reading must not return them.
+	old := time.Now().Add(-30 * time.Hour).UnixMilli()
+	idle := client.XAdd(ctx, &redis.XAddArgs{Stream: "replay:idle", ID: fmt.Sprintf("%d-0", old), Values: []any{"e", `{"type":"chat"}`}})
+	if idle.Err() != nil {
+		t.Fatal(idle.Err())
+	}
+	defer client.Del(ctx, "replay:idle")
+	if stale, err := replay.Read(ctx, "idle", fmt.Sprintf("%d-0", old-1), 10); err != nil || len(stale) != 0 {
+		t.Fatalf("read past the retention: %+v, %v", stale, err)
 	}
 	if err := replay.Delete(ctx, space); err != nil {
 		t.Fatal(err)

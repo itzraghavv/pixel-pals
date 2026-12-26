@@ -168,7 +168,7 @@ services:
     profiles: [observability]
     environment:
       GF_AUTH_ANONYMOUS_ENABLED: 'true'
-      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Editor # Explore, for traces, needs it; loopback only.
     ports: ['127.0.0.1:3030:3000']
     volumes:
       - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro

@@ -15,20 +15,20 @@
 
 ## 3. Games
 
-- **Tic-tac-toe table.** Two seats. The first seat is X and opens; a rematch swaps who opens. A player who takes a minute over a turn, stands up, walks away or disconnects loses.
+- **Tic-tac-toe table.** Two seats. The first seat is X and opens; a rematch swaps who opens. A player who takes a minute over a turn, stands up, walks away or disconnects loses, unless their leaving takes the table with them (section 4).
 - **Quiz corner.** Up to eight players, five questions from a built-in bank, fifteen seconds each. A right answer scores 100 plus 10 for each whole second left. The answer is shown once everyone has answered or time is up.
 - **Tag.** At least two players and 90 seconds. Touching the person who is *it* (the same tile or next to it) makes you it. Everyone has a three second head start, and nobody can be tagged straight back. Least time as it wins.
 
 ## 4. Rules
 
-- Anyone in a space can set up a table on the tile they stand on: one each, four per space, never touching another table or in a private area. It disappears when they leave the space. They or the space owner can remove it.
+- Anyone in a space can set up a table on the tile they stand on: one each, four per space, never touching another table or in a private area. It disappears when they leave the space, which cancels any game on it without a result. They or the space owner can remove it.
 - Players must stay within two tiles of their table.
 - Entering a private area leaves a tag round.
 
 ## 5. Design
 
 - All game state is in the room and is lost when the room closes or the service restarts. There is no migration.
-- The client only asks: `game {action, game, id, cell, choice}`. The server checks turn, seat, reach and timing, and sends the whole state as `games {stations, tag, serverTime}` on each change and on join.
+- The client only asks: `game {action, game, id, cell, choice}`. The server checks turn, seat, reach and timing, and explains refused requests with an `error` coded `game-refused`, and sends the whole state as `games {stations, tag, serverTime}` on each change and on join.
 - The right quiz answer is not sent until the question has closed.
 - While playing tag, a player is limited to 7 steps a second (the client walks at about 6), so a modified client cannot outrun the others.
 - A 500 ms room ticker drives the deadlines.

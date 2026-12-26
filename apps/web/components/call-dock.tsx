@@ -186,10 +186,10 @@ function InCall({
 }) {
   const { phase, mic, camera, people, notice, silenced } = useStore(call.store);
   return (
-    // The right gap keeps these buttons off the minimap's Map button.
+    // The right gap keeps the call clear of the Map button, and of the minimap while it is open.
     <section
       aria-label="Call"
-      className="pointer-events-none absolute top-3 right-24 left-3 flex flex-col items-start gap-2 *:pointer-events-auto"
+      className="pointer-events-none absolute top-3 right-24 left-3 flex peer-data-open/map:right-40 md:peer-data-open/map:right-52 [@container(max-height:20rem)]:peer-data-open/map:right-72 flex-col items-start gap-2 *:pointer-events-auto"
     >
       <div className="flex flex-wrap items-center">
         {phase === "idle" && <Button onClick={onJoin}>Join call</Button>}
