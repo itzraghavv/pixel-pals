@@ -11,6 +11,21 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const addFocusSeconds = `-- name: AddFocusSeconds :exec
+INSERT INTO focus_days(user_id,day,seconds) VALUES($1,$2,$3) ON CONFLICT (user_id,day) DO UPDATE SET seconds=focus_days.seconds+EXCLUDED.seconds
+`
+
+type AddFocusSecondsParams struct {
+	UserID  string
+	Day     pgtype.Date
+	Seconds int32
+}
+
+func (q *Queries) AddFocusSeconds(ctx context.Context, arg AddFocusSecondsParams) error {
+	_, err := q.db.Exec(ctx, addFocusSeconds, arg.UserID, arg.Day, arg.Seconds)
+	return err
+}
+
 const addMember = `-- name: AddMember :exec
 INSERT INTO space_members(space_id,user_id,role) VALUES($1,$2,$3) ON CONFLICT DO NOTHING
 `
@@ -383,6 +398,15 @@ func (q *Queries) DeleteAvatar(ctx context.Context, id string) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
+const deleteDesk = `-- name: DeleteDesk :exec
+DELETE FROM desks WHERE id = $1
+`
+
+func (q *Queries) DeleteDesk(ctx context.Context, id string) error {
+	_, err := q.db.Exec(ctx, deleteDesk, id)
+	return err
+}
+
 const deleteElement = `-- name: DeleteElement :execrows
 UPDATE elements SET deleted_at=now() WHERE id=$1 AND deleted_at IS NULL
 `
@@ -441,6 +465,17 @@ UPDATE pals SET fed_at=now() WHERE user_id=$1
 func (q *Queries) FeedPal(ctx context.Context, userID string) error {
 	_, err := q.db.Exec(ctx, feedPal, userID)
 	return err
+}
+
+const focusTotal = `-- name: FocusTotal :one
+SELECT COALESCE(SUM(seconds),0)::bigint FROM focus_days WHERE user_id=$1
+`
+
+func (q *Queries) FocusTotal(ctx context.Context, userID string) (int64, error) {
+	row := q.db.QueryRow(ctx, focusTotal, userID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const getAvatar = `-- name: GetAvatar :one
@@ -556,7 +591,7 @@ func (q *Queries) GetPal(ctx context.Context, userID string) (Pal, error) {
 }
 
 const getSpace = `-- name: GetSpace :one
-SELECT id, name, width, height, thumbnail_url, creator_id, created_at FROM spaces WHERE id=$1
+SELECT id, name, width, height, thumbnail_url, creator_id, created_at, replay_enabled FROM spaces WHERE id=$1
 `
 
 func (q *Queries) GetSpace(ctx context.Context, id string) (Space, error) {
@@ -570,6 +605,7 @@ func (q *Queries) GetSpace(ctx context.Context, id string) (Space, error) {
 		&i.ThumbnailUrl,
 		&i.CreatorID,
 		&i.CreatedAt,
+		&i.ReplayEnabled,
 	)
 	return i, err
 }
@@ -739,6 +775,36 @@ func (q *Queries) ListChatMessages(ctx context.Context, arg ListChatMessagesPara
 	return items, nil
 }
 
+const listDesks = `-- name: ListDesks :many
+SELECT id, space_id, x, y, updates FROM desks WHERE space_id = $1 ORDER BY id
+`
+
+func (q *Queries) ListDesks(ctx context.Context, spaceID string) ([]Desk, error) {
+	rows, err := q.db.Query(ctx, listDesks, spaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Desk{}
+	for rows.Next() {
+		var i Desk
+		if err := rows.Scan(
+			&i.ID,
+			&i.SpaceID,
+			&i.X,
+			&i.Y,
+			&i.Updates,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listElements = `-- name: ListElements :many
 SELECT id, width, height, static, image_url, created_at, deleted_at FROM elements WHERE deleted_at IS NULL ORDER BY id
 `
@@ -761,6 +827,35 @@ func (q *Queries) ListElements(ctx context.Context) ([]Element, error) {
 			&i.CreatedAt,
 			&i.DeletedAt,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listFocusDays = `-- name: ListFocusDays :many
+SELECT day, seconds FROM focus_days WHERE user_id=$1 ORDER BY day DESC LIMIT 400
+`
+
+type ListFocusDaysRow struct {
+	Day     pgtype.Date
+	Seconds int32
+}
+
+func (q *Queries) ListFocusDays(ctx context.Context, userID string) ([]ListFocusDaysRow, error) {
+	rows, err := q.db.Query(ctx, listFocusDays, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListFocusDaysRow{}
+	for rows.Next() {
+		var i ListFocusDaysRow
+		if err := rows.Scan(&i.Day, &i.Seconds); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -802,7 +897,7 @@ func (q *Queries) ListMaps(ctx context.Context) ([]Map, error) {
 }
 
 const listSharedSpaces = `-- name: ListSharedSpaces :many
-SELECT s.id, s.name, s.width, s.height, s.thumbnail_url, s.creator_id, s.created_at FROM spaces s JOIN space_members m ON m.space_id=s.id WHERE m.user_id=$1 AND s.creator_id<>$1 ORDER BY s.id
+SELECT s.id, s.name, s.width, s.height, s.thumbnail_url, s.creator_id, s.created_at, s.replay_enabled FROM spaces s JOIN space_members m ON m.space_id=s.id WHERE m.user_id=$1 AND s.creator_id<>$1 ORDER BY s.id
 `
 
 func (q *Queries) ListSharedSpaces(ctx context.Context, userID string) ([]Space, error) {
@@ -822,6 +917,7 @@ func (q *Queries) ListSharedSpaces(ctx context.Context, userID string) ([]Space,
 			&i.ThumbnailUrl,
 			&i.CreatorID,
 			&i.CreatedAt,
+			&i.ReplayEnabled,
 		); err != nil {
 			return nil, err
 		}
@@ -834,7 +930,7 @@ func (q *Queries) ListSharedSpaces(ctx context.Context, userID string) ([]Space,
 }
 
 const listSpaces = `-- name: ListSpaces :many
-SELECT id, name, width, height, thumbnail_url, creator_id, created_at FROM spaces WHERE creator_id=$1 ORDER BY id
+SELECT id, name, width, height, thumbnail_url, creator_id, created_at, replay_enabled FROM spaces WHERE creator_id=$1 ORDER BY id
 `
 
 func (q *Queries) ListSpaces(ctx context.Context, creatorID string) ([]Space, error) {
@@ -854,6 +950,7 @@ func (q *Queries) ListSpaces(ctx context.Context, creatorID string) ([]Space, er
 			&i.ThumbnailUrl,
 			&i.CreatorID,
 			&i.CreatedAt,
+			&i.ReplayEnabled,
 		); err != nil {
 			return nil, err
 		}
@@ -866,7 +963,7 @@ func (q *Queries) ListSpaces(ctx context.Context, creatorID string) ([]Space, er
 }
 
 const lockSpace = `-- name: LockSpace :one
-SELECT id, name, width, height, thumbnail_url, creator_id, created_at FROM spaces WHERE id=$1 FOR UPDATE
+SELECT id, name, width, height, thumbnail_url, creator_id, created_at, replay_enabled FROM spaces WHERE id=$1 FOR UPDATE
 `
 
 func (q *Queries) LockSpace(ctx context.Context, id string) (Space, error) {
@@ -880,6 +977,7 @@ func (q *Queries) LockSpace(ctx context.Context, id string) (Space, error) {
 		&i.ThumbnailUrl,
 		&i.CreatorID,
 		&i.CreatedAt,
+		&i.ReplayEnabled,
 	)
 	return i, err
 }
@@ -926,6 +1024,30 @@ func (q *Queries) RevokeRefresh(ctx context.Context, tokenHash string) error {
 	return err
 }
 
+const saveDesk = `-- name: SaveDesk :exec
+INSERT INTO desks (id, space_id, x, y, updates) VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (id) DO UPDATE SET updates = excluded.updates
+`
+
+type SaveDeskParams struct {
+	ID      string
+	SpaceID string
+	X       int32
+	Y       int32
+	Updates [][]byte
+}
+
+func (q *Queries) SaveDesk(ctx context.Context, arg SaveDeskParams) error {
+	_, err := q.db.Exec(ctx, saveDesk,
+		arg.ID,
+		arg.SpaceID,
+		arg.X,
+		arg.Y,
+		arg.Updates,
+	)
+	return err
+}
+
 const setAvatar = `-- name: SetAvatar :exec
 UPDATE users SET avatar_id=$2 WHERE id=$1
 `
@@ -937,6 +1059,20 @@ type SetAvatarParams struct {
 
 func (q *Queries) SetAvatar(ctx context.Context, arg SetAvatarParams) error {
 	_, err := q.db.Exec(ctx, setAvatar, arg.ID, arg.AvatarID)
+	return err
+}
+
+const setSpaceReplay = `-- name: SetSpaceReplay :exec
+UPDATE spaces SET replay_enabled=$2 WHERE id=$1
+`
+
+type SetSpaceReplayParams struct {
+	ID            string
+	ReplayEnabled bool
+}
+
+func (q *Queries) SetSpaceReplay(ctx context.Context, arg SetSpaceReplayParams) error {
+	_, err := q.db.Exec(ctx, setSpaceReplay, arg.ID, arg.ReplayEnabled)
 	return err
 }
 
@@ -1024,4 +1160,33 @@ func (q *Queries) UserByUsername(ctx context.Context, username string) (User, er
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const usernames = `-- name: Usernames :many
+SELECT id, username FROM users WHERE id=ANY($1::text[])
+`
+
+type UsernamesRow struct {
+	ID       string
+	Username string
+}
+
+func (q *Queries) Usernames(ctx context.Context, dollar_1 []string) ([]UsernamesRow, error) {
+	rows, err := q.db.Query(ctx, usernames, dollar_1)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []UsernamesRow{}
+	for rows.Next() {
+		var i UsernamesRow
+		if err := rows.Scan(&i.ID, &i.Username); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

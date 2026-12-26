@@ -1,8 +1,6 @@
 # 08 — Focus Rooms PRD
 
-**Status:** Removed · **Owner:** @itzraghavv · **Last updated:** 2026-12-22 · **Idea:** [07 #2](./07-feature-ideas.md)
-
-**Removed on 2026-12-26** to keep the app small. The code is gone; this PRD stays as a record.
+**Status:** Implemented locally · **Owner:** @itzraghavv · **Last updated:** 2026-12-22 · **Idea:** [07 #2](./07-feature-ideas.md)
 
 ## 1. Goals
 

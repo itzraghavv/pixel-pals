@@ -66,7 +66,7 @@ To go back to one node, run `docker compose rm -sf realtime-b`, undo the setting
 
 ### Backups
 
-The `backup` service saves a dump to `BACKUP_DIR` when it starts and every 24 hours, and deletes dumps older than seven days. Copy that folder off the server as well.
+The `backup` service saves a dump to `BACKUP_DIR` when it starts and every 24 hours, and deletes dumps older than seven days. Copy that folder off the server as well. Running focus timers, weekly focus rankings and replay recordings are kept in Redis, on its own volume; they survive a restart or `docker compose down`, but are not part of the dumps.
 
 To restore, stop the app, recreate the database and load a dump into it. **This replaces current data.** The load is one transaction, so a failed restore leaves an empty database and can be repeated. From `infra/compose`:
 

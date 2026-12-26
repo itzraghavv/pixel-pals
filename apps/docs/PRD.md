@@ -5,7 +5,7 @@ Pixel Pals is a realtime multiplayer 2D world: people walk avatars around a tile
 It borrows the core idea of spatial platforms like [Gather](https://www.gather.town/) ("position = context") but is **not a clone**. The project has two goals:
 
 1. **Infra first.** Build a production-style realtime system in Go: a stateless API, a stateful WebSocket service, horizontal scaling, CI/CD and observability. This is the main portfolio value.
-2. **Its own identity later.** A few things Gather doesn't have. Of the candidates in [07 — Feature Ideas](./07-feature-ideas.md), pals were kept.
+2. **Its own identity later.** A few things Gather doesn't have. Of the candidates in [07 — Feature Ideas](./07-feature-ideas.md), all but the AI room host are in the app.
 
 The Gather-style surface is kept deliberately small: spaces, movement, presence and proximity text chat. Proximity audio/video is a **stretch goal**.
 

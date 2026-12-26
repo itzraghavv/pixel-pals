@@ -38,9 +38,11 @@ func (s *Server) startTasks() *tasks {
 }
 
 // later never blocks: a full queue drops the write, counts it and returns false.
-func (s *Server) later(task func(context.Context) error) bool {
+func (s *Server) later(task func(context.Context) error) bool { return s.enqueue(s.tasks, task) }
+
+func (s *Server) enqueue(t *tasks, task func(context.Context) error) bool {
 	select {
-	case s.tasks.queue <- task:
+	case t.queue <- task:
 		return true
 	default:
 		s.metrics.tasksLost.Inc()

@@ -9,10 +9,12 @@ import (
 )
 
 const (
-	// Experience: one per minute in a space, one per chat minute, and two for care.
-	timeXPEvery = time.Minute
-	chatXPEvery = time.Minute
-	careXP      = 2
+	// Experience: one per minute in a space, two per minute focused, one per chat
+	// minute, and two for care.
+	timeXPEvery  = time.Minute
+	focusXPEvery = 30 // seconds
+	chatXPEvery  = time.Minute
+	careXP       = 2
 	// careReach is how close someone must stand to another person's pal.
 	careReach = 2
 )
@@ -22,6 +24,7 @@ const (
 type companion struct {
 	db.Pal
 	countedUntil time.Time
+	focusSeconds int
 	chatAt       time.Time
 	mood         string // as the room last heard it
 }
@@ -72,6 +75,18 @@ func (r *room) earn(c *client, points int) {
 	}
 }
 
+func (r *room) earnFocus(userID string, seconds int) {
+	player, exists := r.players[userID]
+	if !exists || player.client.pal == nil {
+		return
+	}
+	companion := player.client.pal
+	companion.focusSeconds += seconds
+	points := companion.focusSeconds / focusXPEvery
+	companion.focusSeconds %= focusXPEvery
+	r.earn(player.client, points)
+}
+
 func (r *room) earnChat(c *client) {
 	if c.pal != nil && r.now().Sub(c.pal.chatAt) >= chatXPEvery {
 		c.pal.chatAt = r.now()
@@ -94,7 +109,7 @@ func (r *room) startPal(c *client, replaced *client) {
 	if replaced != nil && replaced.pal != nil {
 		r.settlePal(replaced)
 		old := replaced.pal
-		c.pal.countedUntil, c.pal.chatAt = old.countedUntil, old.chatAt
+		c.pal.countedUntil, c.pal.focusSeconds, c.pal.chatAt = old.countedUntil, old.focusSeconds, old.chatAt
 		c.pal.Xp = max(c.pal.Xp, old.Xp) // The newest points may not be saved yet.
 	}
 }

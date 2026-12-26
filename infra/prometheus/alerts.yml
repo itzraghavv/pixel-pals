@@ -18,4 +18,4 @@ groups:
         annotations: { summary: Chat messages were delivered but not saved }
       - alert: BackgroundWritesLost
         expr: increase(realtime_background_writes_lost_total[5m]) > 0
-        annotations: { summary: Pal progress from a space was not saved }
+        annotations: { summary: Focus time, pal progress, replay events or desk code from a space were not saved }

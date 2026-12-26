@@ -40,7 +40,7 @@ func newMetrics() *metrics {
 			Name: "realtime_chat_history_lost_total", Help: "Chat messages delivered live but not saved to history.",
 		}),
 		tasksLost: prometheus.NewCounter(prometheus.CounterOpts{
-			Name: "realtime_background_writes_lost_total", Help: "Pal writes that were dropped or failed.",
+			Name: "realtime_background_writes_lost_total", Help: "Focus, pal, replay and desk writes that were dropped or failed.",
 		}),
 		handler: promhttp.HandlerFor(registry, promhttp.HandlerOpts{}),
 	}
