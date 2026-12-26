@@ -52,7 +52,8 @@ export function Minimap({
 
   return (
     // The empty strip beside the button must not block clicks on the world.
-    <div className="pointer-events-none absolute top-3 right-3 grid justify-items-end gap-2">
+    // On a short stage the picture goes beside the button, clear of the reactions below.
+    <div className="pointer-events-none absolute top-3 right-3 flex flex-col items-end gap-2 [@container(max-height:20rem)]:flex-row-reverse [@container(max-height:20rem)]:items-start">
       <Button
         aria-pressed={open}
         aria-keyshortcuts="M"

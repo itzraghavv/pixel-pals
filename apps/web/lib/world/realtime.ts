@@ -1,3 +1,4 @@
+import type { Emote } from "./emotes";
 import type { FocusAction, FocusState } from "./focus";
 import type { Direction, Point } from "./grid";
 
@@ -44,6 +45,7 @@ export type ServerMessage =
       type: "pal-reaction";
       payload: { userId: string; byUserId: string; action: PalCare };
     }
+  | { type: "emote"; payload: { userId: string; emoji: Emote } }
   | { type: "error"; payload: { code: string | number; message: string } }
   | { type: "pong"; payload: { t: number } };
 
@@ -52,6 +54,7 @@ export type ClientMessage =
   | { type: "chat"; payload: { text: string; channel: Channel; to?: string } }
   | { type: "focus"; payload: FocusAction }
   | { type: "pal"; payload: { action: PalCare; userId: string } }
+  | { type: "emote"; payload: { emoji: Emote } }
   | { type: "ping"; payload: { t: number } };
 
 export type ConnectionStatus =

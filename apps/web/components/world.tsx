@@ -10,6 +10,7 @@ import type { ConnectionStatus, EndReason } from "@/lib/world/realtime";
 import { WorldSession } from "@/lib/world/session";
 import type { WorldScene } from "@/lib/scenes/world-scene";
 import { ChatPanel } from "./chat-panel";
+import { EmoteBar } from "./emote-bar";
 import { FocusPanel } from "./focus-panel";
 import { Minimap } from "./minimap";
 import { PeoplePanel } from "./people-panel";
@@ -134,7 +135,7 @@ export function World({ space, reload }: { space: Space; reload: () => void }) {
         )}
         <StatusPill status={status} />
       </header>
-      <main className="relative min-h-0 min-w-0">
+      <main className="relative min-h-0 min-w-0 [container-type:size]">
         <div
           ref={stage}
           role="img"
@@ -156,6 +157,7 @@ export function World({ space, reload }: { space: Space; reload: () => void }) {
           </Button>
         </div>
         <Minimap session={session} view={view} />
+        <EmoteBar session={session} />
         {status === "closed" && endReason && (
           <Ended reason={endReason} onRejoin={() => session.start()} />
         )}

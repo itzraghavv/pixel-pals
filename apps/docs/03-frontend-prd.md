@@ -8,8 +8,8 @@
 > | --- | --- |
 > | P0 and P1 | Done, except where noted below. |
 > | FE-WORLD-12 (P2) | Done, with breadth-first search instead of A*. |
-> | FE-WORLD-11 emotes, FE-EDIT-05 (P2) | Not built. Dashboard previews are drawn from the saved layout instead. |
-> | FE-WORLD-11, minimap (P2) | Done; see [11](./11-minimap-prd.md). |
+> | FE-EDIT-05 (P2) | Not built. Dashboard previews are drawn from the saved layout instead. |
+> | FE-WORLD-11 (P2) | Done; see [11](./11-minimap-prd.md) for the minimap and [12](./12-emotes-prd.md) for emotes. |
 > | FE-ADM-01 | Add and delete avatars and elements, and replace element images. Whatever already uses a deleted item keeps it. |
 > | FE-Q-01 | ESLint and types run in the manual Web workflow. Prettier runs locally with `pnpm format`. |
 > | `media` store, A/V tiles | Not built. They belong to the A/V stretch goal. |
