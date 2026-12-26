@@ -1,5 +1,5 @@
 import createClient from "openapi-fetch";
-import { getToken, refresh, signedIn, signedOut } from "../session";
+import { exclusive, getToken, refresh, signedIn, signedOut } from "../session";
 import type { components, paths } from "./schema";
 
 export type Space = components["schemas"]["Space"];
@@ -74,10 +74,11 @@ export const api = {
         body: { username, password, type: "user" },
       }),
     ),
-  async signOut() {
-    await read(client.POST("/api/v1/auth/logout"));
-    signedOut();
-  },
+  signOut: () =>
+    exclusive(async () => {
+      await read(client.POST("/api/v1/auth/logout"));
+      signedOut();
+    }),
   me: () => read(client.GET("/api/v1/me")),
   avatars: async () => (await read(client.GET("/api/v1/avatars"))).avatars,
   setAvatar: (avatarId: string) =>

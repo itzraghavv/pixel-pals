@@ -99,25 +99,26 @@ func (q *Queries) CreateAvatar(ctx context.Context, arg CreateAvatarParams) erro
 	return err
 }
 
-const createChatMessage = `-- name: CreateChatMessage :exec
-INSERT INTO chat_messages(id,space_id,user_id,body,created_at) VALUES($1,$2,$3,$4,$5)
+const createChatMessages = `-- name: CreateChatMessages :exec
+INSERT INTO chat_messages(id,space_id,user_id,body,created_at)
+SELECT unnest($1::text[]), $2::text, unnest($3::text[]), unnest($4::text[]), unnest($5::timestamptz[])
 `
 
-type CreateChatMessageParams struct {
-	ID        string
-	SpaceID   string
-	UserID    string
-	Body      string
-	CreatedAt pgtype.Timestamptz
+type CreateChatMessagesParams struct {
+	Ids        []string
+	SpaceID    string
+	UserIds    []string
+	Bodies     []string
+	CreatedAts []pgtype.Timestamptz
 }
 
-func (q *Queries) CreateChatMessage(ctx context.Context, arg CreateChatMessageParams) error {
-	_, err := q.db.Exec(ctx, createChatMessage,
-		arg.ID,
+func (q *Queries) CreateChatMessages(ctx context.Context, arg CreateChatMessagesParams) error {
+	_, err := q.db.Exec(ctx, createChatMessages,
+		arg.Ids,
 		arg.SpaceID,
-		arg.UserID,
-		arg.Body,
-		arg.CreatedAt,
+		arg.UserIds,
+		arg.Bodies,
+		arg.CreatedAts,
 	)
 	return err
 }

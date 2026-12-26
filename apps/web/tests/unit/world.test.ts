@@ -63,7 +63,7 @@ const chat = (id: string, userId = "other"): ChatMessage => ({
 
 let target: EventTarget;
 let session: WorldSession;
-const getToken = vi.fn(async () => "token");
+const getToken = vi.fn(async (_renew?: boolean) => "token");
 const onLayoutChanged = vi.fn();
 const flush = () => vi.advanceTimersByTimeAsync(0);
 const socket = () => FakeSocket.all.at(-1)!;
@@ -104,6 +104,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   getToken.mockClear();
+  onLayoutChanged.mockClear();
 });
 
 test("joins with the routing spaceId and a token", () => {
@@ -182,6 +183,38 @@ test("goes offline and resumes when the network returns", async () => {
 test("a silent connection is replaced", async () => {
   await vi.advanceTimersByTimeAsync(30_000);
   expect(state().status).toBe("reconnecting");
+});
+
+test("a slow background timer does not end a connection that answers", async () => {
+  const now = Date.now();
+  vi.setSystemTime(now + 60_000); // The next tick comes a minute late.
+  await vi.advanceTimersByTimeAsync(10_000);
+  socket().receive("pong", { t: 0 });
+  vi.setSystemTime(now + 130_000);
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(state().status).toBe("connected");
+  expect(FakeSocket.all).toHaveLength(1);
+});
+
+test("refused access is tried once more with a new token", async () => {
+  socket().onclose?.({ code: 4003 });
+  expect(state().status).toBe("reconnecting");
+  await vi.advanceTimersByTimeAsync(250);
+  expect(getToken).toHaveBeenLastCalledWith(true);
+  expect(FakeSocket.all).toHaveLength(2);
+  socket().onclose?.({ code: 4003 });
+  expect(state()).toMatchObject({ status: "closed", endReason: "no-access" });
+});
+
+test("rejoining reloads the layout and forgets input from before", async () => {
+  expect(onLayoutChanged).not.toHaveBeenCalled();
+  socket().onclose?.({ code: 1012 });
+  session.walkTo({ x: 2, y: 2 });
+  await vi.advanceTimersByTimeAsync(250);
+  await join();
+  await vi.advanceTimersByTimeAsync(STEP_MS * 5);
+  expect(position()).toEqual([0, 0]);
+  expect(onLayoutChanged).toHaveBeenCalledOnce();
 });
 
 test("being replaced by another tab does not reconnect", async () => {

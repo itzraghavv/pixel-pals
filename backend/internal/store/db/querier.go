@@ -15,7 +15,7 @@ type Querier interface {
 	ClearSpaceElements(ctx context.Context, spaceID string) error
 	ConsumeRefresh(ctx context.Context, tokenHash string) (string, error)
 	CreateAvatar(ctx context.Context, arg CreateAvatarParams) error
-	CreateChatMessage(ctx context.Context, arg CreateChatMessageParams) error
+	CreateChatMessages(ctx context.Context, arg CreateChatMessagesParams) error
 	CreateElement(ctx context.Context, arg CreateElementParams) error
 	CreateInvite(ctx context.Context, arg CreateInviteParams) error
 	CreateMap(ctx context.Context, arg CreateMapParams) error

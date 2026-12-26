@@ -80,8 +80,9 @@ SELECT * FROM space_events ORDER BY id LIMIT 100;
 DELETE FROM space_events WHERE id=$1;
 -- name: GetSpaceAreaTiles :many
 SELECT x, y, area_id FROM space_area_tiles WHERE space_id=$1;
--- name: CreateChatMessage :exec
-INSERT INTO chat_messages(id,space_id,user_id,body,created_at) VALUES($1,$2,$3,$4,$5);
+-- name: CreateChatMessages :exec
+INSERT INTO chat_messages(id,space_id,user_id,body,created_at)
+SELECT unnest(sqlc.arg(ids)::text[]), sqlc.arg(space_id)::text, unnest(sqlc.arg(user_ids)::text[]), unnest(sqlc.arg(bodies)::text[]), unnest(sqlc.arg(created_ats)::timestamptz[]);
 -- name: TrimChatMessages :exec
 DELETE FROM chat_messages c WHERE c.space_id=$1 AND c.id < (SELECT k.id FROM chat_messages k WHERE k.space_id=$1 ORDER BY k.id DESC OFFSET 199 LIMIT 1);
 -- name: ListChatMessages :many

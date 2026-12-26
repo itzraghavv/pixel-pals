@@ -257,6 +257,7 @@ function ElementItem({ element }: { element: Element }) {
     <li className="grid w-32 content-between justify-items-center gap-2 text-center text-sm">
       {/* eslint-disable-next-line @next/next/no-img-element -- pixel art must not be resampled */}
       <img
+        crossOrigin="anonymous" // The map asks for the same picture this way.
         src={element.imageUrl}
         alt=""
         className="h-16 max-w-full object-contain"

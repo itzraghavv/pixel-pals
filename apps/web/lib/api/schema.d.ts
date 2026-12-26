@@ -538,7 +538,10 @@ export interface components {
         Avatar: {
             id: string;
             name: string;
-            /** Format: uri */
+            /**
+             * Format: uri-reference
+             * @description A full http(s) address, or a path on the web app's own origin.
+             */
             imageUrl: string;
         };
         AvatarInput: {
@@ -551,7 +554,10 @@ export interface components {
             width: number;
             height: number;
             static: boolean;
-            /** Format: uri */
+            /**
+             * Format: uri-reference
+             * @description A full http(s) address, or a path on the web app's own origin.
+             */
             imageUrl: string;
         };
         PlacementInput: {

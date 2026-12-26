@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import {
+  exclusive,
   getToken,
   refresh,
   safeNext,
@@ -7,8 +8,8 @@ import {
   useSession,
 } from "../../lib/session";
 
-const token = (seconds: number) =>
-  `x.${btoa(JSON.stringify({ exp: Date.now() / 1000 + seconds }))}.y`;
+const token = (seconds: number, userId = "me") =>
+  `x.${btoa(JSON.stringify({ userId, exp: Date.now() / 1000 + seconds }))}.y`;
 const reply = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status });
 
@@ -21,6 +22,8 @@ test("only same-site paths are followed after sign-in", () => {
     "https://evil.example",
     "//evil.example",
     "/\\evil.example",
+    "/.//evil.example",
+    "/a/..//evil.example",
     "javascript:alert(1)",
     "",
     null,
@@ -62,4 +65,38 @@ test("a rejected refresh signs out, but a server failure does not", async () => 
   vi.stubGlobal("fetch", async () => reply(401, {}));
   expect(await refresh()).toBeNull();
   expect(useSession.getState().status).toBe("out");
+});
+
+test("a token for another account reloads the page instead of being used", async () => {
+  const reload = vi.fn();
+  vi.stubGlobal("window", { location: { reload } });
+  const mine = token(10);
+  signedIn(mine);
+  vi.stubGlobal("fetch", async () => reply(200, { token: token(900, "you") }));
+  await expect(refresh()).rejects.toThrow("someone else");
+  expect(reload).toHaveBeenCalledOnce();
+  expect(useSession.getState().token).toBe(mine);
+});
+
+test("a renewal ignores this computer's clock", async () => {
+  signedIn(token(900));
+  const next = token(1800);
+  vi.stubGlobal("fetch", async () => reply(200, { token: next }));
+  expect(await getToken(true)).toBe(next);
+});
+
+test("signing out waits for its turn", async () => {
+  let queue = Promise.resolve<unknown>(undefined);
+  const request = (_: string, task: () => Promise<unknown>) =>
+    (queue = queue.then(task));
+  vi.stubGlobal("navigator", { locks: { request } });
+  const order: string[] = [];
+  await Promise.all([
+    exclusive(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      order.push("refresh");
+    }),
+    exclusive(async () => void order.push("sign out")),
+  ]);
+  expect(order).toEqual(["refresh", "sign out"]);
 });
