@@ -15,6 +15,8 @@ Score each candidate 1–5 on:
 
 ## Candidates
 
+> **2026-12-26:** all six were built. Only idea 1 was kept; ideas 2 to 6 were removed to keep the app small.
+
 ### 1. Pals — pet companions
 
 Each user has a small pixel pet that follows their avatar around. It levels up from time spent in spaces, focus sessions or chatting, and has moods. Other people can see it and interact with it ("pet", "feed").

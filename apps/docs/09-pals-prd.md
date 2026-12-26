@@ -5,7 +5,7 @@
 ## 1. Goals
 
 - Give the world its own character with the thing in its name: a pet that follows you.
-- Persistent game state that grows with time, focus and chat, and that others can interact with.
+- Persistent game state that grows with time and chat, and that others can interact with.
 
 ## 2. Non-goals
 
@@ -25,7 +25,6 @@
 | Source | XP |
 |--------|----|
 | Each minute in a space | 1 |
-| Each minute focused ([PRD 08](./08-focus-rooms-prd.md)) | 2 extra |
 | Space chat, at most once a minute | 1 |
 | Care from a person, once per action per 4 hours | 2 |
 
@@ -55,7 +54,7 @@ Level `n` starts at `20 × (n − 1)²` XP.
 |----|-----|-------------|
 | PAL-01 | P0 | Adopt, rename and change species; experience is kept. |
 | PAL-02 | P0 | Pals are visible to everyone in the space and follow their owner. |
-| PAL-03 | P0 | Server-side experience from time, focus and chat. |
+| PAL-03 | P0 | Server-side experience from time and chat. |
 | PAL-04 | P0 | Pet and feed require standing within two tiles, checked by the server. |
 | PAL-05 | P1 | Care experience is limited per person, pal and action. |
 

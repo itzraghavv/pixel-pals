@@ -9,7 +9,7 @@
 ## 2. Non-goals
 
 - Custom or uploaded emoji, a full emoji picker, animated avatar poses.
-- Keeping a history of emotes, or showing them in replay.
+- Keeping a history of emotes.
 
 ## 3. Behaviour
 
@@ -21,7 +21,7 @@
 
 - The server only accepts the six emoji, so the message cannot be used to send text past chat moderation.
 - Nothing is stored: there is no migration and no API change.
-- Emotes have their own limit of 2 a second (burst 4), separate from chat, focus and pals. Excess is dropped.
+- Emotes have their own limit of 2 a second (burst 4), separate from chat and pals. Excess is dropped.
 
 ### Protocol
 
@@ -47,4 +47,3 @@
 ## 7. Open questions
 
 - Should emotes reach only nearby people in large spaces?
-- Should replay include them?

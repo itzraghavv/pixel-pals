@@ -16,7 +16,8 @@ compose up -d --remove-orphans
 compose up -d --no-deps --force-recreate caddy backup
 
 ready() { compose exec -T caddy wget -q -T 3 -O /dev/null "http://$1/readyz" 2>/dev/null; }
-for node in api:8080 realtime-a:8081 realtime-b:8081; do
+realtime=$(compose config --services | sed -n 's/^realtime-.*/&:8081/p')
+for node in api:8080 $realtime; do
 	tries=0
 	until ready "$node"; do
 		tries=$((tries + 1))

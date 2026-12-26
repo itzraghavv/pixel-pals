@@ -11,6 +11,8 @@ The original v0 Jest suite is not present in this repository; the new Go HTTP
 contract tests cover this PRD, but original-suite parity remains unverified.
 Performance targets and realtime join authorization require later service work.
 
+> **Changed on 2026-12-26:** v0 compatibility is gone. There is no `COMPAT_V0`, `message` error field, `userId` claim, scrypt verifier, sign-up `type`, `/element` alias, bulk metadata route or single-element placement route (API-USER-03, API-SPACE-05, API-SPACE-06; layouts are saved whole through API-SPACE-11). An unknown space is always `404`.
+
 ## 1. Goals
 
 - Rebuild the REST API in idiomatic Go with clear layering (handler → service → repository).

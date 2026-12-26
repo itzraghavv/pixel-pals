@@ -32,7 +32,7 @@ pnpm exec playwright install chromium
 SEED_PASSWORD=your-seed-password pnpm test:e2e
 ```
 
-They create accounts, spaces and catalogue entries, so use a local database only. Set `E2E_URL` to test another address.
+They create accounts, spaces and catalogue entries, so use a local database only. Set `E2E_URL` to test another address. The call test is skipped unless `E2E_CALLS=1` is set, because it needs [voice and video turned on](../../infra/README.md#local).
 
 ## Sprites
 
