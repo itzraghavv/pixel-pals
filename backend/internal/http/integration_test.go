@@ -18,6 +18,7 @@ import (
 
 	"github.com/itzraghavv/pixel-pals/backend/internal/auth"
 	"github.com/itzraghavv/pixel-pals/backend/internal/av"
+	"github.com/itzraghavv/pixel-pals/backend/internal/platform"
 	"github.com/itzraghavv/pixel-pals/backend/internal/service"
 	"github.com/itzraghavv/pixel-pals/backend/internal/store"
 	"github.com/itzraghavv/pixel-pals/backend/internal/store/db"
@@ -331,6 +332,27 @@ func TestAPIContract(t *testing.T) {
 		t.Fatal("refresh rotation is not atomic")
 	}
 	_, current := signin("owner")
+	// The sweep deletes expired sessions and leaves the rest.
+	var kept, left int
+	if e := pool.QueryRow(context.Background(), "SELECT count(*) FROM refresh_tokens").Scan(&kept); e != nil {
+		t.Fatal(e)
+	}
+	if _, e := pool.Exec(context.Background(), "INSERT INTO refresh_tokens(id,user_id,token_hash,expires_at) SELECT 'expired', id, 'expired', now() FROM users LIMIT 1"); e != nil {
+		t.Fatal(e)
+	}
+	sweep, stop := context.WithCancel(context.Background())
+	swept := make(chan struct{})
+	go func() { defer close(swept); platform.SweepSessions(sweep, s.Service.Repo, time.Hour, s.Logger) }()
+	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+		if e := pool.QueryRow(context.Background(), "SELECT count(*) FROM refresh_tokens WHERE id='expired'").Scan(&count); e != nil || count == 0 {
+			break
+		}
+	}
+	stop()
+	<-swept
+	if e := pool.QueryRow(context.Background(), "SELECT count(*) FROM refresh_tokens").Scan(&left); e != nil || left != kept {
+		t.Fatalf("%d sessions after the sweep, want %d (%v)", left, kept, e)
+	}
 	r := httptest.NewRequest("POST", "/api/v1/auth/logout", nil)
 	r.AddCookie(current)
 	w := httptest.NewRecorder()

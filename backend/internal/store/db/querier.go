@@ -31,6 +31,7 @@ type Querier interface {
 	DeleteAvatar(ctx context.Context, id string) (int64, error)
 	DeleteElement(ctx context.Context, id string) (int64, error)
 	DeleteEvent(ctx context.Context, id int64) error
+	DeleteExpiredRefresh(ctx context.Context) (int64, error)
 	DeleteSpace(ctx context.Context, id string) error
 	EnqueueSpaceEvent(ctx context.Context, spaceID string) error
 	FeedPal(ctx context.Context, userID string) error

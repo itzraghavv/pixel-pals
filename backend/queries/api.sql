@@ -66,6 +66,8 @@ INSERT INTO refresh_tokens(id,user_id,token_hash,expires_at) VALUES($1,$2,$3,$4)
 UPDATE refresh_tokens SET revoked_at=now() WHERE token_hash=$1 AND revoked_at IS NULL AND expires_at>now() RETURNING user_id;
 -- name: RevokeRefresh :exec
 UPDATE refresh_tokens SET revoked_at=now() WHERE token_hash=$1;
+-- name: DeleteExpiredRefresh :execrows
+DELETE FROM refresh_tokens WHERE expires_at<=now();
 -- name: EnqueueSpaceEvent :exec
 INSERT INTO space_events(space_id) VALUES($1);
 -- name: PendingEvents :many

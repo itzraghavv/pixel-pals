@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import { useStore } from "zustand";
 import { emoteName } from "@/lib/world/emotes";
 import {
@@ -8,6 +9,7 @@ import {
   type WorldSession,
 } from "@/lib/world/session";
 import { AvatarImage } from "./avatar";
+import { useNames } from "./use-names";
 
 export function PeoplePanel({
   session,
@@ -16,65 +18,22 @@ export function PeoplePanel({
   session: WorldSession;
   onMessage: (userId: string) => void;
 }) {
-  const { players, selfId, nearby, emotes } = useStore(session.store);
-  const people = Object.values(players).sort(
+  // Names only: positions change with every step, and must not redraw the list.
+  const names = useNames(session);
+  const selfId = useStore(session.store, (state) => state.selfId);
+  const nearby = useStore(session.store, (state) => state.nearby);
+  const people = Object.keys(names).sort(
     (a, b) =>
-      Number(b.userId === selfId) - Number(a.userId === selfId) ||
-      Number(nearby.includes(b.userId)) - Number(nearby.includes(a.userId)) ||
-      a.username.localeCompare(b.username),
+      Number(b === selfId) - Number(a === selfId) ||
+      Number(nearby.includes(b)) - Number(nearby.includes(a)) ||
+      names[a]!.localeCompare(names[b]!),
   );
   return (
     <div className="h-full overflow-y-auto">
       <ul>
-        {people.map((person) => {
-          const isSelf = person.userId === selfId;
-          const self = selfId ? players[selfId] : undefined;
-          return (
-            <li
-              key={person.userId}
-              data-user={person.username}
-              data-tile={`${person.x},${person.y}`}
-              className="flex flex-wrap items-center gap-1 pr-3"
-            >
-              <button
-                type="button"
-                title="Show on the map"
-                onClick={() => session.locate(person.userId)}
-                className="flex min-w-0 flex-1 items-center gap-3 px-4 py-2 text-left -outline-offset-3 hover:bg-floor"
-              >
-                <AvatarImage url={person.avatarUrl} size={28} />
-                <span className="truncate">
-                  {person.username}
-                  {isSelf && " (you)"}
-                </span>
-                {emotes[person.userId] && (
-                  <span
-                    role="img"
-                    aria-label={emoteName(emotes[person.userId]!.emoji)}
-                  >
-                    {emotes[person.userId]!.emoji}
-                  </span>
-                )}
-                {nearby.includes(person.userId) && (
-                  <span className="bg-butter px-2 text-sm">Nearby</span>
-                )}
-              </button>
-              {!isSelf && (
-                <button
-                  type="button"
-                  onClick={() => onMessage(person.userId)}
-                  aria-label={`Message ${person.username}`}
-                  className="px-2 py-1 underline underline-offset-4"
-                >
-                  Message
-                </button>
-              )}
-              {person.pal && self && (
-                <PalRow session={session} owner={person} self={self} />
-              )}
-            </li>
-          );
-        })}
+        {people.map((id) => (
+          <Person key={id} session={session} id={id} onMessage={onMessage} />
+        ))}
       </ul>
       {people.length === 1 && (
         <p className="px-4 py-3 text-slate">Nobody else is here right now.</p>
@@ -83,19 +42,81 @@ export function PeoplePanel({
   );
 }
 
-function PalRow({
+/** Follows one person, so a step redraws only the row of whoever took it. */
+const Person = memo(function Person({
   session,
-  owner,
-  self,
+  id,
+  onMessage,
 }: {
   session: WorldSession;
-  owner: Player;
-  self: Player;
+  id: string;
+  onMessage: (userId: string) => void;
 }) {
-  const pal = owner.pal!;
-  const near =
-    Math.max(Math.abs(owner.x - self.x), Math.abs(owner.y - self.y)) <=
-    CARE_REACH;
+  const person = useStore(session.store, (state) => state.players[id]);
+  const isSelf = useStore(session.store, (state) => state.selfId === id);
+  const isNearby = useStore(session.store, (state) =>
+    state.nearby.includes(id),
+  );
+  const emote = useStore(session.store, (state) => state.emotes[id]?.emoji);
+  if (!person) return null;
+  return (
+    <li
+      data-user={person.username}
+      data-tile={`${person.x},${person.y}`}
+      className="flex flex-wrap items-center gap-1 pr-3"
+    >
+      <button
+        type="button"
+        title="Show on the map"
+        onClick={() => session.locate(id)}
+        className="flex min-w-0 flex-1 items-center gap-3 px-4 py-2 text-left -outline-offset-3 hover:bg-floor"
+      >
+        <AvatarImage url={person.avatarUrl} size={28} />
+        <span className="truncate">
+          {person.username}
+          {isSelf && " (you)"}
+        </span>
+        {emote && (
+          <span role="img" aria-label={emoteName(emote)}>
+            {emote}
+          </span>
+        )}
+        {isNearby && <span className="bg-butter px-2 text-sm">Nearby</span>}
+      </button>
+      {!isSelf && (
+        <button
+          type="button"
+          onClick={() => onMessage(id)}
+          aria-label={`Message ${person.username}`}
+          className="px-2 py-1 underline underline-offset-4"
+        >
+          Message
+        </button>
+      )}
+      {person.pal && <PalRow session={session} ownerId={id} pal={person.pal} />}
+    </li>
+  );
+});
+
+function PalRow({
+  session,
+  ownerId,
+  pal,
+}: {
+  session: WorldSession;
+  ownerId: string;
+  pal: NonNullable<Player["pal"]>;
+}) {
+  const near = useStore(session.store, ({ players, selfId }) => {
+    const owner = players[ownerId];
+    const self = selfId ? players[selfId] : undefined;
+    return (
+      !!owner &&
+      !!self &&
+      Math.max(Math.abs(owner.x - self.x), Math.abs(owner.y - self.y)) <=
+        CARE_REACH
+    );
+  });
   return (
     <div className="flex basis-full items-center gap-2 pr-1 pb-2 pl-15 text-sm">
       <span className="min-w-0 flex-1 truncate text-slate">
@@ -108,7 +129,7 @@ function PalRow({
           disabled={!near}
           title={near ? undefined : "Walk closer first"}
           aria-label={`${action === "pet" ? "Pet" : "Feed"} ${pal.name}`}
-          onClick={() => session.care(owner.userId, action)}
+          onClick={() => session.care(ownerId, action)}
           className="underline underline-offset-4 disabled:opacity-45"
         >
           {action === "pet" ? "Pet" : "Feed"}

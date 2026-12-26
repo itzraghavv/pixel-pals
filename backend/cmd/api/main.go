@@ -99,6 +99,8 @@ func run(log *slog.Logger) error {
 	defer workerCancel()
 	workerDone := make(chan struct{})
 	go func() { defer close(workerDone); platform.DeliverEvents(workerCtx, repo, redisClient, log) }()
+	sweepDone := make(chan struct{})
+	go func() { defer close(sweepDone); platform.SweepSessions(workerCtx, repo, time.Hour, log) }()
 	handler := otelhttp.NewHandler(api.Router(), "http", otelhttp.WithFilter(func(r *http.Request) bool {
 		return strings.HasPrefix(r.URL.Path, "/api/")
 	}))
@@ -117,6 +119,7 @@ func run(log *slog.Logger) error {
 	}
 	workerCancel()
 	<-workerDone
+	<-sweepDone
 	if errors.Is(e, http.ErrServerClosed) {
 		return nil
 	}

@@ -7,6 +7,7 @@ import { splitLinks } from "@/lib/links";
 import type { ChatMessage } from "@/lib/world/realtime";
 import type { WorldSession } from "@/lib/world/session";
 import { Button } from "./ui";
+import { useNames } from "./use-names";
 
 type Props = {
   session: WorldSession;
@@ -36,14 +37,7 @@ export function ChatPanel({
     })),
   );
   // Names only: positions change with every step, and must not redraw the messages.
-  const names = useStore(
-    session.store,
-    useShallow((state) =>
-      Object.fromEntries(
-        Object.values(state.players).map((p) => [p.userId, p.username]),
-      ),
-    ),
-  );
+  const names = useNames(session);
   const log = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
   const others = Object.entries(names).filter(([id]) => id !== selfId);

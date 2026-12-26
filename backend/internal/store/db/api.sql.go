@@ -404,6 +404,18 @@ func (q *Queries) DeleteEvent(ctx context.Context, id int64) error {
 	return err
 }
 
+const deleteExpiredRefresh = `-- name: DeleteExpiredRefresh :execrows
+DELETE FROM refresh_tokens WHERE expires_at<=now()
+`
+
+func (q *Queries) DeleteExpiredRefresh(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteExpiredRefresh)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteSpace = `-- name: DeleteSpace :exec
 DELETE FROM spaces WHERE id=$1
 `
