@@ -128,7 +128,7 @@ export function Dialog({
   title: string;
   open: boolean;
   onClose: () => void;
-  /** Keeps the dialog open, Escape included, while an action it started is running. */
+  /** Keeps the dialog open, whichever way it is dismissed, while an action it started is running. */
   busy?: boolean;
   children: ReactNode;
 }) {
@@ -143,17 +143,37 @@ export function Dialog({
     <dialog
       ref={ref}
       aria-labelledby={titleId}
-      closedby={busy ? "none" : "closerequest"}
+      closedby={busy ? "none" : "any"}
       onCancel={(event) => busy && event.preventDefault()}
       onClose={onClose}
       className="pixel-edge w-[min(36rem,calc(100vw-2rem))] bg-white p-6 text-left text-base text-ink"
     >
       {open && (
         <div className="grid gap-5">
-          <h2 id={titleId} className="text-3xl">
+          <h2 id={titleId} className="pr-12 text-3xl wrap-anywhere">
             {title}
           </h2>
           {children}
+          {/* Last, so that the dialog's own content gets the focus when it opens. */}
+          <Button
+            aria-label="Close"
+            className="absolute top-5 right-5 size-10 px-0!"
+            disabled={busy}
+            onClick={onClose}
+          >
+            <svg
+              aria-hidden
+              viewBox="0 0 8 8"
+              className="size-4"
+              shapeRendering="crispEdges"
+            >
+              <path
+                d="m1 1 6 6m0-6-6 6"
+                stroke="currentColor"
+                strokeWidth="1.5"
+              />
+            </svg>
+          </Button>
         </div>
       )}
     </dialog>
