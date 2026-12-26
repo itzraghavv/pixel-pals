@@ -7,6 +7,7 @@ import {
   NEARBY_RADIUS,
   STEP_MS,
   type Player,
+  type RoomState,
   type WorldSession,
 } from "../world/session";
 import { TILE, TileScene, UI_FONT } from "./tile-scene";
@@ -25,10 +26,12 @@ type Actor = {
   pal: Phaser.GameObjects.Image | null;
   /** Where the pal is heading: the tile its owner just left. */
   palAt: { x: number; y: number };
+  emote: Phaser.GameObjects.Text | null;
   tile: string;
 };
 
 const PAL_SIZE = TILE * 0.75;
+const EMOTE_Y = -68;
 
 /** Draws a WorldSession. It never changes the session except for click-to-walk. */
 export class WorldScene extends TileScene {
@@ -63,6 +66,7 @@ export class WorldScene extends TileScene {
       store.subscribe((state, previous) => {
         if (state.nearby !== previous.nearby || state.focus !== previous.focus)
           this.paintLabels();
+        if (state.emotes !== previous.emotes) this.paintEmotes(previous.emotes);
       }),
     ];
     this.events.once("shutdown", this.stop, this);
@@ -97,6 +101,7 @@ export class WorldScene extends TileScene {
     if (phase !== this.focusPhase) this.paintLabels();
     for (const actor of this.actors.values()) {
       actor.body.setDepth(10.5 + actor.body.y);
+      if (actor.emote) this.placeEmote(actor.body, actor.emote);
       // A small hop while the owner walks.
       actor.pal
         ?.setDepth(10.4 + actor.pal.y)
@@ -204,6 +209,7 @@ export class WorldScene extends TileScene {
       walkingUntil: 0,
       pal: null,
       palAt: { x: 0, y: 0 },
+      emote: null,
       tile: `${player.x},${player.y}`,
     };
     body.setPosition((player.x + 0.5) * TILE, (player.y + 1) * TILE);
@@ -287,6 +293,7 @@ export class WorldScene extends TileScene {
     const actor = this.actors.get(id);
     if (!actor) return;
     this.tweens.killTweensOf(actor.body);
+    if (actor.emote) this.tweens.killTweensOf(actor.emote);
     actor.body.destroy();
     if (actor.pal) {
       this.tweens.killTweensOf(actor.pal);
@@ -298,6 +305,53 @@ export class WorldScene extends TileScene {
       this.cameras.main.stopFollow();
       const { selfId } = this.session.store.getState();
       if (selfId && selfId !== id) this.follow(selfId);
+    }
+  }
+
+  /** Above the name, or beside the avatar where the map has no room above. */
+  private placeEmote(
+    body: Phaser.GameObjects.Container,
+    emote: Phaser.GameObjects.Text,
+  ): void {
+    const lowest = this.cameras.main.getBounds().y - body.y + emote.height;
+    if (lowest <= EMOTE_Y + 4) {
+      emote.setPosition(0, EMOTE_Y);
+      return;
+    }
+    const side = body.x + TILE * 1.5 > this.size.width * TILE ? -1 : 1;
+    emote.setPosition(side * TILE, lowest);
+  }
+
+  /** Pops each new reaction above its sender's name, and removes expired ones. */
+  private paintEmotes(previous: RoomState["emotes"]): void {
+    const { emotes } = this.session.store.getState();
+    for (const [id, actor] of this.actors) {
+      if (emotes[id] === previous[id]) continue;
+      if (actor.emote) {
+        this.tweens.killTweensOf(actor.emote);
+        actor.emote.destroy();
+        actor.emote = null;
+      }
+      const emote = emotes[id];
+      if (!emote) continue;
+      actor.emote = this.add
+        .text(0, EMOTE_Y, emote.emoji, {
+          fontFamily: UI_FONT,
+          fontSize: "20px",
+          color: "#1d2b3a",
+          backgroundColor: "#ffffff",
+          padding: { x: 5, y: 3 },
+        })
+        .setOrigin(0.5, 1)
+        .setResolution(4)
+        .setScale(0.4);
+      actor.body.add(actor.emote);
+      this.tweens.add({
+        targets: actor.emote,
+        scale: 1,
+        duration: 180,
+        ease: "Back.Out",
+      });
     }
   }
 
