@@ -1,13 +1,15 @@
-# Go targets read backend/.env (copy backend/.env.example) when it exists.
--include backend/.env
+# Go targets read backend/.env (copy backend/.env.example) when it exists. Values already
+# set in the shell win, so `DATABASE_URL=... make migrate` works.
+$(foreach name,$(shell sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' backend/.env 2>/dev/null),\
+	$(eval $(name) ?= $(shell sed -n 's/^$(name)=//p' backend/.env)))
 export
 
 AIR := go run github.com/air-verse/air@v1.62.0 -build.bin
 .PHONY: up down observe dev dev-api dev-realtime dev-web api realtime test lint migrate seed generate infra
 up:
-	docker compose up --build -d
+	docker compose up --build -d --remove-orphans
 down:
-	docker compose down
+	docker compose down --remove-orphans
 observe:
 	OTEL_EXPORTER_OTLP_ENDPOINT=http://tempo:4318 docker compose --profile observability up --build -d
 dev: infra migrate

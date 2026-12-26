@@ -221,7 +221,7 @@ func TestAPIContract(t *testing.T) {
 	}
 	// Only the newest 200 messages survive, and pages walk back without gaps.
 	for i := range 205 {
-		if e := s.Service.Repo.CreateChatMessage(context.Background(), db.CreateChatMessageParams{ID: fmt.Sprintf("m%03d", i), SpaceID: spaceID, UserID: ownerID, Body: "hello", CreatedAt: pgtype.Timestamptz{Time: time.Now(), Valid: true}}); e != nil {
+		if e := s.Service.Repo.CreateChatMessages(context.Background(), db.CreateChatMessagesParams{Ids: []string{fmt.Sprintf("m%03d", i)}, SpaceID: spaceID, UserIds: []string{ownerID}, Bodies: []string{"hello"}, CreatedAts: []pgtype.Timestamptz{{Time: time.Now(), Valid: true}}}); e != nil {
 			t.Fatal(e)
 		}
 	}
