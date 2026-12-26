@@ -47,7 +47,7 @@ func (fixtureRepo) BulkMetadata(context.Context, []string) ([]db.BulkMetadataRow
 	return nil, nil
 }
 
-func (fixtureRepo) CreateChatMessage(context.Context, db.CreateChatMessageParams) error { return nil }
+func (fixtureRepo) CreateChatMessages(context.Context, db.CreateChatMessagesParams) error { return nil }
 
 func (fixtureRepo) TrimChatMessages(context.Context, string) error { return nil }
 
