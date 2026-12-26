@@ -155,7 +155,7 @@ export class TileScene extends Phaser.Scene {
     if (!this.load.isLoading()) this.load.start();
   }
 
-  private fitCamera(): void {
+  protected fitCamera(): void {
     const camera = this.cameras?.main;
     if (!camera) return;
     camera.setZoom(this.userZoom * window.devicePixelRatio);
@@ -204,8 +204,10 @@ export function mountGame(
   });
   const observer = new ResizeObserver(() => {
     const { width, height } = measure();
-    game.scale.setZoom(1 / window.devicePixelRatio);
+    // Zoom comes last: at a zoom of 1, resize alone leaves the canvas styled at its
+    // old size, so the map is stretched into a corner and clicks miss their tile.
     game.scale.resize(width, height);
+    game.scale.setZoom(1 / window.devicePixelRatio);
   });
   observer.observe(parent);
   return () => {

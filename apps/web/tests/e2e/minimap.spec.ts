@@ -1,7 +1,24 @@
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { createSpace, newPerson, tileOf, test } from "./helpers";
 
-test("the minimap walks you across the space and can be hidden", async ({
+/** Holds a key until the walker's tile fits. */
+async function walkUntil(
+  page: Page,
+  username: string,
+  key: string,
+  done: (tile: [number, number]) => boolean,
+) {
+  await page.keyboard.down(key);
+  await expect
+    .poll(async () => done(await tileOf(page, username)), {
+      timeout: 20_000,
+      intervals: [50],
+    })
+    .toBe(true);
+  await page.keyboard.up(key);
+}
+
+test("the minimap is only to look at and can be hidden", async ({
   browser,
 }) => {
   const { page, username } = await newPerson(browser, "mia");
@@ -11,18 +28,17 @@ test("the minimap walks you across the space and can be hidden", async ({
   await expect(map).toBeVisible();
   await expect(map).toHaveAttribute("data-self", /./);
 
-  // Far corners, so the walk cannot be mistaken for a click on the world behind.
+  // Neither the minimap nor the world behind it takes the click.
+  const before = await tileOf(page, username);
   const box = (await map.boundingBox())!;
-  await map.click({ position: { x: box.width - 2, y: box.height - 2 } });
-  await expect
-    .poll(async () => (await tileOf(page, username))[0], { timeout: 20_000 })
-    .toBeGreaterThan(15);
-  const [, bottom] = await tileOf(page, username);
-  await map.click({ position: { x: 2, y: 2 } });
-  await expect
-    .poll(() => tileOf(page, username), { timeout: 20_000 })
-    .toEqual([0, 0]);
-  expect(bottom).toBeGreaterThan(0);
+  for (const [x, y] of [
+    [4, 4],
+    [box.width - 4, box.height - 4],
+  ] as const) {
+    await map.click({ position: { x, y } });
+    await page.waitForTimeout(600);
+    expect(await tileOf(page, username)).toEqual(before);
+  }
 
   await page.keyboard.press("m");
   await expect(map).toBeHidden();
@@ -90,19 +106,11 @@ test("the minimap fades on a phone while it covers you", async ({
   await page.setViewportSize({ width: 390, height: 664 });
   await createSpace(page, "Pocket", "Blank");
   const map = page.getByRole("img", { name: /^Minimap/ });
-  const walkTo = async (right: boolean) => {
-    const box = (await map.boundingBox())!;
-    await map.click({
-      position: right
-        ? { x: box.width * 0.7, y: 2 }
-        : { x: 2, y: box.height - 2 },
-    });
-    await expect
-      .poll(async () => (await tileOf(page, username))[1], { timeout: 20_000 })
-      .toBe(right ? 0 : 14);
-  };
-  await walkTo(true);
+  // Near the top of the map the view stops, so you stand under the minimap.
+  await walkUntil(page, username, "ArrowUp", ([, y]) => y === 0);
+  await walkUntil(page, username, "ArrowRight", ([x]) => x >= 8);
+  await walkUntil(page, username, "ArrowLeft", ([x]) => x <= 14);
   await expect(map).toHaveAttribute("data-faded");
-  await walkTo(false);
+  await walkUntil(page, username, "ArrowDown", ([, y]) => y === 14);
   await expect(map).not.toHaveAttribute("data-faded");
 });

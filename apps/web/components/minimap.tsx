@@ -6,14 +6,14 @@ import type { Space } from "@/lib/api/client";
 import { floorColors } from "@/lib/floor";
 import { parseDimensions, type Footprint } from "@/lib/world/grid";
 import { overlaps } from "@/lib/world/labels";
-import { fitMinimap, minimapTile } from "@/lib/world/minimap";
+import { fitMinimap } from "@/lib/world/minimap";
 import type { RoomState, WorldSession } from "@/lib/world/session";
 import { Button } from "./ui";
 
 const BOX = { width: 176, height: 132 };
 const HIDDEN_KEY = "pixel-pals:minimap-hidden";
 
-/** An overview of the whole space. Clicking it walks there. */
+/** An overview of the whole space, to look at only. */
 export function Minimap({
   session,
   view,
@@ -155,23 +155,14 @@ function Picture({
   ]);
 
   return (
+    // It takes clicks and does nothing with them, or the world behind would walk you.
     <canvas
       ref={canvas}
       role="img"
-      aria-label="Minimap. Click to walk there."
+      aria-label="Minimap"
       data-self={selfId ?? undefined}
       style={{ width: size.width }}
-      className="pixel-edge pointer-events-auto m-[3px] h-auto max-w-32 cursor-pointer touch-none transition-opacity data-faded:opacity-25 md:max-w-none"
-      onClick={(event) => {
-        const box = event.currentTarget.getBoundingClientRect();
-        session.walkTo(
-          minimapTile(
-            { x: event.clientX - box.left, y: event.clientY - box.top },
-            box,
-            map,
-          ),
-        );
-      }}
+      className="pixel-edge pointer-events-auto m-[3px] h-auto max-w-32 transition-opacity data-faded:opacity-25 md:max-w-none"
     />
   );
 }
