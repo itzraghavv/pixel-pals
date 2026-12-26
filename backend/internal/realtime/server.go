@@ -23,6 +23,8 @@ const (
 	pongTimeout  = 45 * time.Second
 	writeTimeout = 5 * time.Second
 	roomIdle     = 60 * time.Second
+
+	focusLoadTimeout = 500 * time.Millisecond
 )
 
 type Repository interface {
@@ -32,7 +34,7 @@ type Repository interface {
 	IsMember(context.Context, db.IsMemberParams) (bool, error)
 	UserByID(context.Context, string) (db.User, error)
 	BulkMetadata(context.Context, []string) ([]db.BulkMetadataRow, error)
-	CreateChatMessage(context.Context, db.CreateChatMessageParams) error
+	CreateChatMessages(context.Context, db.CreateChatMessagesParams) error
 	AddFocusSeconds(context.Context, db.AddFocusSecondsParams) error
 	GetPal(context.Context, string) (db.Pal, error)
 	AddPalXP(context.Context, db.AddPalXPParams) error
@@ -81,6 +83,8 @@ type Server struct {
 	tasks       tasks
 	chats       chan chatRecord
 	chatsDone   chan struct{}
+	chatMu      sync.Mutex
+	chatQueued  map[string]int // messages waiting to be saved, by space
 	chatCtx     context.Context
 	cancelChats context.CancelFunc
 	drainOnce   sync.Once
@@ -92,6 +96,7 @@ func NewServer(repo Repository, tokens auth.Tokens, options Options, log *slog.L
 		repo: repo, tokens: tokens, options: options, log: log, metrics: newMetrics(),
 		ctx: ctx, cancel: cancel, rooms: make(map[string]*room), clients: make(map[*client]struct{}),
 		chats: make(chan chatRecord, chatQueueSize), chatsDone: make(chan struct{}),
+		chatQueued: make(map[string]int),
 	}
 	// Separate from ctx so queued messages survive the start of a shutdown.
 	s.chatCtx, s.cancelChats = context.WithCancel(context.Background())
@@ -480,6 +485,7 @@ func (s *Server) bindFocus(r *room, spaceID string) {
 	if store == nil {
 		return
 	}
+	r.focus.reload = func() { go s.reloadFocus(r, spaceID) }
 	r.focus.save = func(timer *activity.FocusTimer) {
 		s.later(func(ctx context.Context) error { return store.SetTimer(ctx, spaceID, timer) })
 	}
@@ -494,13 +500,17 @@ func (s *Server) bindFocus(r *room, spaceID string) {
 	}
 }
 
-// loadFocus restores a timer that outlived its room. Failing to must not block joining.
+// loadFocus restores a timer that outlived its room. Redis must not hold up joining, so a slow
+// or failed read is repeated in the background.
 func (s *Server) loadFocus(ctx context.Context, r *room, spaceID string) {
 	if s.options.Focus == nil {
 		return
 	}
+	ctx, cancel := context.WithTimeout(ctx, focusLoadTimeout)
+	defer cancel()
 	timer, err := s.options.Focus.Timer(ctx, spaceID)
 	if err != nil {
+		r.focus.pending = true
 		s.log.Warn("could not load focus timer", "space_id", spaceID, "error", err)
 		return
 	}
@@ -540,4 +550,15 @@ func (s *Server) care(r *room, c *client, request palRequest) {
 	if first {
 		r.call(s.ctx, func() { r.rewardCare(request.UserID) })
 	}
+}
+
+func (s *Server) reloadFocus(r *room, spaceID string) {
+	ctx, cancel := context.WithTimeout(s.ctx, taskTimeout)
+	defer cancel()
+	timer, err := s.options.Focus.Timer(ctx, spaceID)
+	if err != nil {
+		s.log.Warn("could not load focus timer", "space_id", spaceID, "error", err)
+		return
+	}
+	r.call(s.ctx, func() { r.focusLoaded(timer) })
 }

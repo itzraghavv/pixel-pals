@@ -78,6 +78,11 @@ export function World({ space, reload }: { space: Space; reload: () => void }) {
       Boolean(
         target.closest("input, textarea, select, [contenteditable], dialog"),
       );
+    // Arrow keys scroll the message list while it has the focus.
+    const scrolls = ({ code, target }: KeyboardEvent) =>
+      code.startsWith("Arrow") &&
+      target instanceof HTMLElement &&
+      Boolean(target.closest("[role=log]"));
     const down = (event: KeyboardEvent) => {
       const direction = KEYS[event.code];
       if (
@@ -85,7 +90,8 @@ export function World({ space, reload }: { space: Space; reload: () => void }) {
         event.ctrlKey ||
         event.metaKey ||
         event.altKey ||
-        isTyping(event.target)
+        isTyping(event.target) ||
+        scrolls(event)
       )
         return;
       event.preventDefault();
@@ -226,6 +232,7 @@ function SidePanel({
 }) {
   const [tab, setTab] = useState<"people" | "chat" | "focus">("people");
   const [recipient, setRecipient] = useState("space");
+  const [draft, setDraft] = useState("");
   const count = useStore(
     session.store,
     (state) => Object.keys(state.players).length,
@@ -300,6 +307,8 @@ function SidePanel({
             session={session}
             recipient={recipient}
             onRecipient={setRecipient}
+            draft={draft}
+            onDraft={setDraft}
           />
         )}
       </div>

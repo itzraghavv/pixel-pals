@@ -29,15 +29,19 @@ export function AuthGate({ children }: { children: ReactNode }) {
   }, []);
 
   const here = encodeURIComponent(pathname);
-  const needsAvatar =
-    me.data && !me.data.avatar && pathname !== "/onboarding/avatar";
+  // An administrator has to reach the catalogue to add the very first avatar.
+  const canWait =
+    pathname === "/onboarding/avatar" ||
+    (me.data?.role === "admin" && pathname.startsWith("/admin"));
+  const needsAvatar = me.data && !me.data.avatar && !canWait;
   useEffect(() => {
     if (status === "out") router.replace(`/signin?next=${here}`);
     else if (needsAvatar) router.replace(`/onboarding/avatar?next=${here}`);
   }, [status, needsAvatar, here, router]);
 
   const error = failure ?? me.error;
-  if (error) {
+  // A failed background refresh must not replace a page that is already open.
+  if (error && !me.data) {
     return (
       <main className="mx-auto max-w-lg p-8">
         <ErrorNote

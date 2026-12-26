@@ -122,11 +122,14 @@ export function Dialog({
   title,
   open,
   onClose,
+  busy = false,
   children,
 }: {
   title: string;
   open: boolean;
   onClose: () => void;
+  /** Keeps the dialog open, Escape included, while an action it started is running. */
+  busy?: boolean;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -140,8 +143,10 @@ export function Dialog({
     <dialog
       ref={ref}
       aria-labelledby={titleId}
+      closedby={busy ? "none" : "closerequest"}
+      onCancel={(event) => busy && event.preventDefault()}
       onClose={onClose}
-      className="pixel-edge w-[min(36rem,calc(100vw-2rem))] bg-white p-6 text-ink"
+      className="pixel-edge w-[min(36rem,calc(100vw-2rem))] bg-white p-6 text-left text-base text-ink"
     >
       {open && (
         <div className="grid gap-5">
