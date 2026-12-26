@@ -37,3 +37,48 @@ test("the minimap walks you across the space and can be hidden", async ({
   await page.getByRole("textbox").first().pressSequentially("mmm");
   await expect(map).toBeVisible();
 });
+
+test("the minimap leaves the world beside its button clickable", async ({
+  browser,
+}) => {
+  const { page, username } = await newPerson(browser, "noa");
+  await createSpace(page, "Strip", "Blank");
+  const map = (await page
+    .getByRole("img", { name: /^Minimap/ })
+    .boundingBox())!;
+  const button = (await page
+    .getByRole("button", { name: "Map", exact: true })
+    .boundingBox())!;
+  const before = await tileOf(page, username);
+  // The world is drawn a moment after joining, so click until it answers.
+  await expect(async () => {
+    await page.mouse.click(map.x + 10, button.y + button.height / 2);
+    await page.waitForTimeout(500);
+    expect(await tileOf(page, username)).not.toEqual(before);
+  }).toPass({ timeout: 10_000 });
+});
+
+test("the shortcut follows the letter M on any keyboard layout", async ({
+  browser,
+}) => {
+  const { page } = await newPerson(browser, "lou");
+  await createSpace(page, "Layouts", "Blank");
+  const map = page.getByRole("img", { name: /^Minimap/ });
+  const press = (key: string, code: string) =>
+    page.evaluate(
+      (init) =>
+        document.body.dispatchEvent(
+          new KeyboardEvent("keydown", { ...init, bubbles: true }),
+        ),
+      { key, code },
+    );
+  await expect(map).toBeVisible();
+  // French: M sits where English has a semicolon, and a comma sits on M.
+  await press(",", "KeyM");
+  await expect(map).toBeVisible();
+  await press("m", "Semicolon");
+  await expect(map).toBeHidden();
+  // Russian has no Latin M, so the key's position decides.
+  await press("ь", "KeyM");
+  await expect(map).toBeVisible();
+});

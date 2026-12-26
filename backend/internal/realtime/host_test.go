@@ -41,11 +41,13 @@ func (f fakeBudget) Claim(context.Context, string) (activity.HostClaim, error) {
 type historyRepo struct{ fixtureRepo }
 
 func (historyRepo) ListChatMessages(context.Context, db.ListChatMessagesParams) ([]db.ListChatMessagesRow, error) {
-	row := func(user, body string) db.ListChatMessagesRow {
-		return db.ListChatMessagesRow{UserID: user, Username: "player-" + user, Body: body, CreatedAt: pgtype.Timestamptz{Time: time.Unix(0, 0), Valid: true}}
+	row := func(user, body string, age time.Duration) db.ListChatMessagesRow {
+		return db.ListChatMessagesRow{UserID: user, Username: "player-" + user, Body: body, CreatedAt: pgtype.Timestamptz{Time: time.Now().Add(-age), Valid: true}}
 	}
 	// Newest first, as PostgreSQL returns them.
-	return []db.ListChatMessagesRow{row("a", "@host what did I miss?"), row("b", "second"), row("b", "first")}, nil
+	return []db.ListChatMessagesRow{
+		row("a", "@host what did I miss?", 0), row("b", "second", time.Hour), row("b", "first", 23*time.Hour), row("b", "too old", 25*time.Hour),
+	}, nil
 }
 
 func TestHostQuestion(t *testing.T) {
@@ -103,7 +105,7 @@ func startHost(t *testing.T, host HostModel, budget HostBudget) (*websocket.Conn
 func TestHostAnswers(t *testing.T) {
 	model := fakeHost{asked: make(chan aihost.Question, 2), release: make(chan struct{}), answer: aihost.Answer{Text: " Not much.\x00 "}}
 	conn, welcome := startHost(t, model, fakeBudget{})
-	if welcome.Channel != channelDirect || welcome.To != "a" || !strings.Contains(welcome.Text, "Anthropic") {
+	if welcome.Channel != channelDirect || welcome.To != "a" || !strings.Contains(welcome.Text, "Anthropic") || !strings.HasSuffix(welcome.ID, "-welcome") {
 		t.Fatalf("welcome %+v", welcome)
 	}
 
@@ -112,7 +114,7 @@ func TestHostAnswers(t *testing.T) {
 	if question.Asker != "player-a" || question.Text != "what did I miss?" || strings.Join(question.Present, ",") != "player-a" {
 		t.Fatalf("question %+v", question)
 	}
-	// Oldest first, without the question repeated.
+	// Oldest first, nothing over a day old, and without the question repeated.
 	if len(question.History) != 2 || question.History[0].Text != "first" || question.History[1].Text != "second" {
 		t.Fatalf("history %+v", question.History)
 	}
@@ -137,6 +139,7 @@ func TestHostStaysQuietAndFree(t *testing.T) {
 		want   string
 	}{
 		"too soon":      {fakeBudget{claim: activity.HostTooSoon}, hostTooSoonText},
+		"person spent":  {fakeBudget{claim: activity.HostPersonSpent}, hostPersonText},
 		"spent":         {fakeBudget{claim: activity.HostSpent}, hostSpentText},
 		"budget broken": {fakeBudget{err: errors.New("redis down")}, hostFailedText},
 	} {
@@ -170,6 +173,9 @@ func TestHostOnlyReadsSpaceChat(t *testing.T) {
 	model := fakeHost{asked: make(chan aihost.Question, 1), release: make(chan struct{})}
 	conn, _ := startHost(t, model, fakeBudget{})
 	say(t, conn, channelNearby, "@host secret")
+	if err := conn.WriteJSON(map[string]any{"type": "chat", "payload": map[string]string{"channel": channelDirect, "to": "b", "text": "@host private"}}); err != nil {
+		t.Fatal(err)
+	}
 	say(t, conn, channelSpace, "hello")
 	say(t, conn, channelSpace, "@host hi")
 	if q := <-model.asked; q.Text != "hi" {

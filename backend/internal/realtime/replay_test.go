@@ -1,8 +1,10 @@
 package realtime
 
 import (
+	"context"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/itzraghavv/pixel-pals/backend/internal/activity"
 )
@@ -72,4 +74,68 @@ func TestReplayErasesWhenSwitchedOff(t *testing.T) {
 	if erased != 1 || !slices.Equal(types(*events), []string{"snapshot"}) {
 		t.Fatalf("erased %d, events %v", erased, types(*events))
 	}
+}
+
+func TestReplayRecordsOnlySpaceChat(t *testing.T) {
+	f, events := recordedRoom()
+	ada := f.enter(t, "ada")
+	f.enter(t, "bob")
+	f.setRecording(true)
+	for _, request := range []chatRequest{
+		{Text: "everyone", Channel: channelSpace},
+		{Text: "close by", Channel: channelNearby},
+		{Text: "just bob", Channel: channelDirect, To: "bob"},
+	} {
+		f.chat(ada, request)
+	}
+	if len(*events) != 1 || (*events)[0].Text != "everyone" {
+		t.Fatalf("recorded %+v", *events)
+	}
+}
+
+func TestReplayHidesSomeoneWhoRejoinsInPrivate(t *testing.T) {
+	f, events := recordedRoom()
+	f.enter(t, "ada")
+	f.setRecording(true)
+	f.snapshot()
+	f.grid.areas = map[point]string{}
+	for x := range f.grid.width {
+		for y := range f.grid.height {
+			f.grid.areas[point{x, y}] = "quiet"
+		}
+	}
+	player := f.players["ada"]
+	f.grid.areas[player.position] = ""
+	f.grid.blocked[player.position.Y*f.grid.width+player.position.X] = true // So she lands elsewhere.
+	f.enter(t, "ada")
+	if got := types(*events); !slices.Equal(got, []string{"snapshot", "leave"}) {
+		t.Fatalf("got %v", got)
+	}
+}
+
+// slowReplay never finishes writing.
+type slowReplay struct{}
+
+func (slowReplay) Append(ctx context.Context, _ string, _ activity.ReplayEvent) error {
+	<-ctx.Done()
+	return ctx.Err()
+}
+func (slowReplay) Delete(context.Context, string) error { return nil }
+
+func TestStalledRecordingKeepsOtherWrites(t *testing.T) {
+	s, _, _ := startWithOptions(t, fixtureRepo{}, Options{Replay: slowReplay{}})
+	r := newRoom(false)
+	s.bindReplay(r, "busy")
+	r.replay.on = true
+	for range taskQueueSize + 10 {
+		r.record(activity.ReplayEvent{Type: "move"})
+	}
+	done := make(chan struct{})
+	s.later(func(context.Context) error { close(done); return nil })
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("recording held up another space's writes")
+	}
+	s.recordings.cancel() // Do not wait for the stalled queue.
 }

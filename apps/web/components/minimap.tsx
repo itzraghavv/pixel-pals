@@ -30,7 +30,7 @@ export function Minimap({
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (
-        event.code !== "KeyM" ||
+        !isShortcut(event) ||
         event.repeat ||
         event.ctrlKey ||
         event.metaKey ||
@@ -51,12 +51,26 @@ export function Minimap({
   }, []);
 
   return (
-    <div className="absolute top-3 right-3 grid justify-items-end gap-2">
-      <Button aria-pressed={open} aria-keyshortcuts="M" onClick={toggle}>
+    // The empty strip beside the button must not block clicks on the world.
+    // On a short stage the picture goes beside the button, clear of the reactions below.
+    <div className="pointer-events-none absolute top-3 right-3 flex flex-col items-end gap-2 [@container(max-height:20rem)]:flex-row-reverse [@container(max-height:20rem)]:items-start">
+      <Button
+        aria-pressed={open}
+        aria-keyshortcuts="M"
+        className="pointer-events-auto"
+        onClick={toggle}
+      >
         Map
       </Button>
       {open && <Picture session={session} view={view} />}
     </div>
+  );
+}
+
+/** The key labelled M, or the one in its place on layouts without Latin letters. */
+function isShortcut({ key, code }: KeyboardEvent): boolean {
+  return (
+    key === "m" || key === "M" || (code === "KeyM" && /^\P{ASCII}$/u.test(key))
   );
 }
 
@@ -123,7 +137,7 @@ function Picture({
       aria-label="Minimap. Click to walk there."
       data-self={selfId ?? undefined}
       style={{ width: size.width }}
-      className="pixel-edge m-[3px] h-auto max-w-32 cursor-pointer touch-none md:max-w-none"
+      className="pixel-edge pointer-events-auto m-[3px] h-auto max-w-32 cursor-pointer touch-none md:max-w-none"
       onClick={(event) => {
         const box = event.currentTarget.getBoundingClientRect();
         session.walkTo(

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Space } from "@/lib/api/client";
 import { floorColors } from "@/lib/floor";
+import { HOST_ID } from "@/lib/links";
 import { parseDimensions } from "@/lib/world/grid";
 import {
   frameAt,
@@ -16,6 +17,7 @@ import { Button } from "./ui";
 
 const SPEEDS = [1, 4, 16];
 const FRAME_MS = 100;
+const KEY_STEP_MS = 5000;
 const TILE = 32;
 
 const timeOfDay = (t: number) => new Date(t).toLocaleTimeString();
@@ -66,6 +68,7 @@ export function ReplayPlayer({
             // eslint-disable-next-line @next/next/no-img-element -- pixel art must not be resampled
             <img
               key={id}
+              crossOrigin="anonymous" // The map asks for the same picture this way.
               src={element.imageUrl}
               alt=""
               className="absolute max-w-none [image-rendering:pixelated]"
@@ -133,6 +136,18 @@ export function ReplayPlayer({
             setPlaying(false);
             setPosition(Number(event.target.value));
           }}
+          onKeyDown={(event) => {
+            const step = {
+              ArrowLeft: -KEY_STEP_MS,
+              ArrowDown: -KEY_STEP_MS,
+              ArrowRight: KEY_STEP_MS,
+              ArrowUp: KEY_STEP_MS,
+            }[event.key];
+            if (!step) return;
+            event.preventDefault();
+            setPlaying(false);
+            setPosition((now) => Math.min(length, Math.max(0, now + step)));
+          }}
           className="min-w-48 flex-1"
         />
         <output className="tabular-nums">{timeOfDay(time)}</output>
@@ -149,7 +164,11 @@ export function ReplayPlayer({
             .map((line) => (
               <li key={line.id} className="wrap-anywhere">
                 <span className="text-slate">{timeOfDay(line.t)}</span>{" "}
-                <strong>{line.username}:</strong> {line.text}
+                <strong>{line.username}</strong>
+                {line.userId === HOST_ID && (
+                  <span className="ml-1 bg-butter px-1.5 text-sm">AI</span>
+                )}
+                : {line.text}
               </li>
             ))}
         </ul>

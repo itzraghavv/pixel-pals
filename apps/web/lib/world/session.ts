@@ -63,7 +63,7 @@ export type WorldEvents = {
 type Options = {
   url: string;
   space: Space;
-  getToken: () => Promise<string | null>;
+  getToken: (renew?: boolean) => Promise<string | null>;
   loadHistory: () => Promise<ChatHistoryMessage[]>;
   onLayoutChanged: () => void;
 };
@@ -132,6 +132,7 @@ export class WorldSession {
   }
 
   press(direction: Direction): void {
+    if (!this.connected()) return;
     this.walk = [];
     if (!this.held.includes(direction)) this.held.push(direction);
     this.tapped = direction;
@@ -154,7 +155,7 @@ export class WorldSession {
 
   walkTo(target: Point): void {
     const self = this.self();
-    if (!self) return;
+    if (!self || !this.connected()) return;
     this.walk = this.grid.path(self, target);
     if (!this.timer) this.tick();
   }
@@ -190,6 +191,8 @@ export class WorldSession {
 
   locate = (userId: string) => this.events.emit("focus-user", userId);
 
+  private connected = () => this.store.getState().status === "connected";
+
   private self(): Player | undefined {
     const { players, selfId } = this.store.getState();
     return selfId ? players[selfId] : undefined;
@@ -209,7 +212,7 @@ export class WorldSession {
   /** Moves locally at once. The server only answers when it disagrees. */
   private step(dir: Direction): void {
     const self = this.self();
-    if (!self || this.store.getState().status !== "connected") return;
+    if (!self || !this.connected()) return;
     const target = { x: self.x + STEPS[dir].x, y: self.y + STEPS[dir].y };
     const free = this.grid.free(target);
     if (!free) this.walk = [];
@@ -229,6 +232,9 @@ export class WorldSession {
     switch (message.type) {
       case "space-joined": {
         const { self, users } = message.payload;
+        this.halt();
+        // The layout may have changed while this tab was away.
+        if (state.selfId) this.options.onLayoutChanged();
         const players: Record<string, Player> = {};
         for (const user of [self, ...users])
           players[user.userId] = facing(user);
@@ -281,6 +287,8 @@ export class WorldSession {
         this.store.setState({ nearby: message.payload.peers });
         break;
       case "chat":
+        // The AI host greets again after a reconnect. Keep the first greeting.
+        if (isWelcome(message.payload) && state.messages.some(isWelcome)) break;
         this.addMessages([message.payload]);
         if (!state.chatVisible && message.payload.userId !== state.selfId) {
           this.store.setState({ unread: state.unread + 1 });
@@ -389,6 +397,8 @@ export function mergeMessages(
   );
   return [...byId.values()].sort((a, b) => (a.id < b.id ? -1 : 1)).slice(-500);
 }
+
+const isWelcome = (message: ChatMessage) => message.id.endsWith("-welcome");
 
 const facing = (user: Presence): Player => ({
   ...user,

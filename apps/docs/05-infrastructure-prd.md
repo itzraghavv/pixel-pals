@@ -10,7 +10,7 @@
 | Containers | INF-IMG-01, 02; INF-IMG-03, 04 as a manual workflow that has not run yet | API image is slightly over 30 MB unpacked |
 | CI/CD | INF-CI-01 as manual workflows | INF-CI-02 (v0 suite is not available), INF-CI-03, automatic deploys, path filters for web, previews. Automatic CI is paused on purpose |
 | Production | INF-PROD-01 to 05 as a Compose stack and scripts, tested locally | A server, a domain, a bucket and the first deployment; INF-PROD-06, 07 |
-| Observability | INF-OBS-01, 02, 04 (rules only, no notifications); INF-OBS-03 for API → PostgreSQL | Web spans |
+| Observability | Local only: INF-OBS-01, 02, 04 (rules only, no notifications); INF-OBS-03 for API → PostgreSQL | Metrics, dashboards and alerts in production, to add once there is a server; web spans |
 | Security | INF-SEC-01 to 04 | INF-SEC-05, deferred while CI is paused |
 
 The layout below was the plan. Compose lives at the repository root, apps under `apps/`, and
