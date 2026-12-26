@@ -80,7 +80,7 @@
 | FE-WORLD-02 | P0 | Arrow keys / WASD move one tile; hold to repeat at ~6 tiles/s. |
 | FE-WORLD-03 | P0 | **Client-side prediction:** move locally immediately; on `movement-rejected` snap to the server position. Predict collisions locally using the same static-element grid. |
 | FE-WORLD-04 | P0 | **Interpolation:** remote players tween between tiles (~120 ms) instead of teleporting. |
-| FE-WORLD-05 | P0 | Camera follows self; zoom in/out; map bounds clamp. |
+| FE-WORLD-05 | P0 | Camera follows self; zoom in/out; map bounds clamp. Drag to look around; the view returns when you walk near its edge or choose yourself in the list. |
 | FE-WORLD-06 | P0 | Participants sidebar (name, avatar, "nearby" badge); click to locate. |
 | FE-WORLD-07 | P0 | Connection status pill (connected / reconnecting / offline); input disabled while disconnected. |
 | FE-WORLD-08 | P1 | Walking animation with 4 facing directions (sprite sheets from avatar catalogue). |

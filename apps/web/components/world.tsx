@@ -49,6 +49,7 @@ export function World({ space, reload }: { space: Space; reload: () => void }) {
 
   useEffect(() => session.setSpace(space), [session, space]);
   const view = useCallback(() => scene.current?.view() ?? null, []);
+  const selfBox = useCallback(() => scene.current?.selfBox() ?? null, []);
 
   useEffect(() => {
     session.start();
@@ -138,7 +139,7 @@ export function World({ space, reload }: { space: Space; reload: () => void }) {
         <div
           ref={stage}
           role="img"
-          aria-label={`${space.name}. Move with the arrow keys or WASD, or click a tile to walk there.`}
+          aria-label={`${space.name}. Move with the arrow keys or WASD, or click a tile to walk there. Drag to look around.`}
           className="absolute inset-0 overflow-hidden [&_canvas]:block [&_canvas]:touch-none"
         />
         <div className="absolute bottom-3 left-3 flex">
@@ -155,7 +156,7 @@ export function World({ space, reload }: { space: Space; reload: () => void }) {
             +
           </Button>
         </div>
-        <Minimap session={session} view={view} />
+        <Minimap session={session} view={view} selfBox={selfBox} />
         {space.callsEnabled && <CallDock session={session} />}
         <EmoteBar session={session} />
         {status === "closed" && endReason && (
