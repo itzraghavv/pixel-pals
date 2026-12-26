@@ -14,7 +14,7 @@ export type Drawable = Point & { key: string; element: Element };
 /** Floor, elements, private areas and a camera that respects the map edges. */
 export class TileScene extends Phaser.Scene {
   protected size: Size = { width: 1, height: 1 };
-  private floor?: Phaser.GameObjects.Graphics;
+  private floor?: Phaser.GameObjects.TileSprite;
   private areaLayer?: Phaser.GameObjects.Graphics;
   private readonly drawn = new Map<
     string,
@@ -24,7 +24,6 @@ export class TileScene extends Phaser.Scene {
   private userZoom = 1.5;
 
   create(): void {
-    this.floor = this.add.graphics().setDepth(-2);
     this.areaLayer = this.add.graphics().setDepth(5);
     const missing = this.make.graphics({}, false);
     missing
@@ -67,14 +66,31 @@ export class TileScene extends Phaser.Scene {
   protected setSize(size: Size, items: Drawable[]): void {
     this.size = size;
     const [a, b] = floorColors(items.map((item) => item.element));
-    this.floor
-      ?.clear()
-      .fillStyle(a)
-      .fillRect(0, 0, size.width * TILE, size.height * TILE)
-      .fillStyle(b);
-    for (let y = 0; y < size.height; y++) {
-      for (let x = y % 2; x < size.width; x += 2)
-        this.floor?.fillRect(x * TILE, y * TILE, TILE, TILE);
+    // Two by two tiles, repeated: the cost of a frame does not depend on the map size.
+    const key = `floor-${a}-${b}`;
+    if (!this.textures.exists(key)) {
+      this.make
+        .graphics({}, false)
+        .fillStyle(a)
+        .fillRect(0, 0, TILE * 2, TILE * 2)
+        .fillStyle(b)
+        .fillRect(0, 0, TILE, TILE)
+        .fillRect(TILE, TILE, TILE, TILE)
+        .generateTexture(key, TILE * 2, TILE * 2)
+        .destroy();
+    }
+    const width = size.width * TILE;
+    const height = size.height * TILE;
+    if (
+      this.floor?.texture.key !== key ||
+      this.floor.width !== width ||
+      this.floor.height !== height
+    ) {
+      this.floor?.destroy();
+      this.floor = this.add
+        .tileSprite(0, 0, width, height, key)
+        .setOrigin(0)
+        .setDepth(-2);
     }
     this.fitCamera();
   }

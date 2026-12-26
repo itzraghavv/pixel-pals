@@ -32,7 +32,7 @@ type Repository interface {
 	IsMember(context.Context, db.IsMemberParams) (bool, error)
 	UserByID(context.Context, string) (db.User, error)
 	BulkMetadata(context.Context, []string) ([]db.BulkMetadataRow, error)
-	CreateChatMessage(context.Context, db.CreateChatMessageParams) error
+	CreateChatMessages(context.Context, db.CreateChatMessagesParams) error
 	AddFocusSeconds(context.Context, db.AddFocusSecondsParams) error
 	TrimChatMessages(context.Context, string) error
 }
@@ -71,6 +71,8 @@ type Server struct {
 	tasks       tasks
 	chats       chan chatRecord
 	chatsDone   chan struct{}
+	chatMu      sync.Mutex
+	chatQueued  map[string]int // messages waiting to be saved, by space
 	chatCtx     context.Context
 	cancelChats context.CancelFunc
 	drainOnce   sync.Once
@@ -82,6 +84,7 @@ func NewServer(repo Repository, tokens auth.Tokens, options Options, log *slog.L
 		repo: repo, tokens: tokens, options: options, log: log, metrics: newMetrics(),
 		ctx: ctx, cancel: cancel, rooms: make(map[string]*room), clients: make(map[*client]struct{}),
 		chats: make(chan chatRecord, chatQueueSize), chatsDone: make(chan struct{}),
+		chatQueued: make(map[string]int),
 	}
 	// Separate from ctx so queued messages survive the start of a shutdown.
 	s.chatCtx, s.cancelChats = context.WithCancel(context.Background())
