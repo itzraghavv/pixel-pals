@@ -40,3 +40,6 @@ yarn-error.log*
 # Go artifacts
 backend/coverage.out
 backend/*.exe
+backend/tmp/
+infra/compose/.release
+infra/compose/backups/

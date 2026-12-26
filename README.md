@@ -4,16 +4,19 @@ A small realtime 2D world where position provides context: walk up to people and
 
 The HTTP API and realtime service implement their P0/P1 scope, including space, nearby and direct text chat with space history. The web app is currently a starter. A playable client and proximity A/V remain upcoming milestones. See the [product requirements](apps/docs/PRD.md) and [roadmap](apps/docs/06-roadmap.md).
 
-## Backend
+## Run it
 
-Read the [backend runbook](backend/README.md) for setup, API behavior, seeding and verification. Requires Go 1.25.1+ and Docker Compose.
+Requires Docker Compose. Copy [.env.example](.env.example) to `.env`, set `JWT_SECRET` and `SEED_PASSWORD`, then:
 
-```powershell
-$env:JWT_SECRET = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(48))
+```sh
 docker compose up --build -d
+docker compose run --rm seed
 ```
 
-The API runs on `http://localhost:8080` and realtime accepts WebSocket connections at `ws://localhost:8081/ws`. Both services expose `/healthz`, `/readyz` and `/metrics`. Compose starts PostgreSQL, Redis, MinIO and migrations. Its credentials and exposed loopback ports are for local development. Use the runbook to seed demo accounts with a password you choose.
+Open `http://localhost:8000`. Caddy serves the web app, the API under `/api` and realtime at `/ws` on that one origin, as in production. The seed command creates `demo-admin` and `demo-user` with your `SEED_PASSWORD`. All ports bind to loopback, and the credentials in `compose.yaml` are for local development only.
+
+- [Backend runbook](backend/README.md): API behavior, realtime protocol and tests.
+- [Infrastructure runbook](infra/README.md): live reload, monitoring, deployment and backups.
 
 - [OpenAPI 3.1 contract](backend/api/openapi.yaml)
 - [Generated frontend API types](apps/web/lib/api/schema.d.ts)
@@ -24,6 +27,7 @@ The API runs on `http://localhost:8080` and realtime accepts WebSocket connectio
 - `backend/`: Go HTTP API and WebSocket service, generated SQL, migrations and admin CLI.
 - `apps/web/`: Next.js client starter and generated API declarations.
 - `apps/docs/`: product requirements and documentation app starter.
+- `infra/`: Caddy, monitoring, production Compose file and scripts.
 - `packages/`: shared UI, ESLint and TypeScript configuration.
 
 Frontend tooling requires Node 24+ and pnpm 11.25.0. Install with `pnpm install`; run the client starter with `pnpm --filter web dev`. The existing workspace scripts remain available in `package.json`.

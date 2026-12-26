@@ -41,7 +41,7 @@ The first version of the backend was written in TypeScript (Express + `ws` + Pri
 | WebSocket | `coder/websocket` |
 | Pub/Sub & presence | Redis 7 |
 | Auth | JWT (access + refresh), `golang-jwt/jwt/v5`, argon2id/scrypt |
-| Object storage | S3-compatible (MinIO locally) |
+| Object storage | S3-compatible (SeaweedFS locally) |
 | Frontend | Next.js (App Router) + TypeScript, Phaser 3 for the world canvas |
 | State / data | Zustand, TanStack Query |
 | Styling | Tailwind CSS + shadcn/ui |

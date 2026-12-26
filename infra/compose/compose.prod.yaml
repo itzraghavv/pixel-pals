@@ -1,0 +1,70 @@
+# Single-server production stack. See infra/README.md.
+name: pixel-pals
+x-backend: &backend
+  DATABASE_URL: postgres://pals:${POSTGRES_PASSWORD:?}@postgres:5432/pals?sslmode=disable
+  REDIS_URL: redis://redis:6379
+  JWT_SECRET: ${JWT_SECRET:?}
+  CORS_ORIGINS: https://${DOMAIN:?}
+  APP_ENV: production
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment: { POSTGRES_USER: pals, POSTGRES_DB: pals, POSTGRES_PASSWORD: '${POSTGRES_PASSWORD:?}' }
+    volumes: [postgres-data:/var/lib/postgresql/data]
+    healthcheck: { test: ['CMD-SHELL', 'pg_isready -U pals'], interval: 5s, timeout: 3s, retries: 20 }
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    healthcheck: { test: ['CMD', 'redis-cli', 'ping'], interval: 5s, timeout: 3s, retries: 20 }
+  migrate:
+    image: ${IMAGE_PREFIX:?}-cli:${TAG:?}
+    entrypoint: ['/palsctl', 'migrate']
+    environment: { DATABASE_URL: 'postgres://pals:${POSTGRES_PASSWORD:?}@postgres:5432/pals?sslmode=disable' }
+    depends_on: { postgres: { condition: service_healthy } }
+  api:
+    image: ${IMAGE_PREFIX:?}-api:${TAG:?}
+    restart: unless-stopped
+    environment:
+      <<: *backend
+      S3_ENDPOINT: ${S3_ENDPOINT:?}
+      S3_REGION: ${S3_REGION:-auto}
+      S3_BUCKET: ${S3_BUCKET:?}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?}
+      S3_PUBLIC_URL: ${S3_PUBLIC_URL:?}
+    depends_on: { migrate: { condition: service_completed_successfully }, redis: { condition: service_healthy } }
+  realtime-a: &realtime
+    image: ${IMAGE_PREFIX:?}-realtime:${TAG:?}
+    restart: unless-stopped
+    stop_grace_period: 20s
+    environment: *backend
+    depends_on: { migrate: { condition: service_completed_successfully }, redis: { condition: service_healthy } }
+  realtime-b: *realtime
+  web:
+    image: ${IMAGE_PREFIX:?}-web:${TAG:?}
+    restart: unless-stopped
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${DOMAIN:?}
+      ASSET_ORIGIN: ${ASSET_ORIGINS:?}
+    ports: ['80:80', '443:443', '443:443/udp']
+    volumes:
+      - ../caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on: [api, realtime-a, realtime-b, web]
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment: { PGHOST: postgres, PGUSER: pals, PGDATABASE: pals, PGPASSWORD: '${POSTGRES_PASSWORD:?}' }
+    command: ['/bin/sh', '/backup.sh', 'loop']
+    volumes:
+      - ../scripts/backup.sh:/backup.sh:ro
+      - ${BACKUP_DIR:-./backups}:/backups
+    depends_on: { postgres: { condition: service_healthy } }
+volumes:
+  postgres-data:
+  caddy-data:

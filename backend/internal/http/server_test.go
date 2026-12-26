@@ -144,6 +144,32 @@ func TestSharedLimiterErrors(t *testing.T) {
 	}
 }
 
+func TestSignInLimitIsPerVisitor(t *testing.T) {
+	for _, v := range []struct{ name, peer, forwarded, want string }{
+		{"behind the proxy", "172.18.0.5:4000", "203.0.113.7", "203.0.113.7"},
+		{"another visitor", "172.18.0.5:4000", "203.0.113.8", "203.0.113.8"},
+		{"made-up first entry", "172.18.0.5:4000", "198.51.100.1, 203.0.113.7", "203.0.113.7"},
+		{"public peer", "203.0.113.9:4000", "198.51.100.1", "203.0.113.9"},
+		{"no header", "172.18.0.5:4000", "", "172.18.0.5"},
+		{"bad header", "172.18.0.5:4000", "nonsense", "172.18.0.5"},
+	} {
+		t.Run(v.name, func(t *testing.T) {
+			var key string
+			s := testServer()
+			s.RateLimit = func(_ context.Context, k string) (bool, error) { key = k; return false, nil }
+			r := httptest.NewRequest("POST", "/api/v1/sign-in", strings.NewReader(`{"username":"User","password":"password"}`))
+			r.RemoteAddr = v.peer
+			if v.forwarded != "" {
+				r.Header.Set("X-Forwarded-For", v.forwarded)
+			}
+			s.Router().ServeHTTP(httptest.NewRecorder(), r)
+			if key != v.want+"\x00user" {
+				t.Fatalf("limited by %q", key)
+			}
+		})
+	}
+}
+
 type uploadStub struct{}
 
 func (uploadStub) Sign(context.Context, string, int64) (any, error) {

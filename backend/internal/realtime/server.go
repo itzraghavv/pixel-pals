@@ -180,6 +180,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	defer r.call(s.ctx, func() { r.leave(c) })
+	joined := time.Now()
+	s.log.Info("realtime joined", "user_id", c.UserID, "space_id", join.SpaceID)
+	defer func() {
+		s.log.Info("realtime left", "user_id", c.UserID, "space_id", join.SpaceID, "duration_ms", time.Since(joined).Milliseconds())
+	}()
 	conn.SetPongHandler(func(string) error { return conn.SetReadDeadline(time.Now().Add(pongTimeout)) })
 	_ = conn.SetReadDeadline(time.Now().Add(pongTimeout))
 	moves, chats := newBucket(20, 20), newBucket(5, 10)

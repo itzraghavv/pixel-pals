@@ -1,0 +1,13 @@
+{
+  "identities": [
+    {
+      "name": "anonymous",
+      "actions": ["Read:pixel-pals"]
+    },
+    {
+      "name": "pals",
+      "credentials": [{ "accessKey": "pals", "secretKey": "pals-local-secret" }],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}

@@ -11,9 +11,9 @@ $env:JWT_SECRET = [Convert]::ToBase64String([Security.Cryptography.RandomNumberG
 docker compose up --build -d
 ```
 
-This starts PostgreSQL 16, Redis 7, MinIO, the bucket initializer, migrations, the API on `http://localhost:8080` and realtime on `ws://localhost:8081/ws`. Local infrastructure ports bind to loopback. MinIO console is on `http://localhost:9001` (`minioadmin` / `minioadmin`). The Compose credentials are for local development. The playable web client is a later milestone.
+This starts PostgreSQL 16, Redis 7, SeaweedFS (S3-compatible storage), the bucket initializer, migrations, the API on `http://localhost:8080`, two realtime nodes (the first on `ws://localhost:8081/ws`), the web app, and Caddy on `http://localhost:8000` in front of them. Ports bind to loopback. The Compose credentials are for local development. See the [infrastructure runbook](../infra/README.md) for live reload, monitoring and deployment.
 
-To run the API directly instead, start dependencies with `docker compose up -d postgres redis minio minio-init`, set variables from [.env.example](.env.example), then:
+To run the API directly instead, start dependencies with `docker compose up -d postgres redis storage storage-init`, set variables from [.env.example](.env.example), then:
 
 ```powershell
 cd backend
@@ -46,7 +46,7 @@ Access JWTs expire after 15 minutes. Refresh credentials are random, hashed in P
 
 Argon2id uses 64 MiB, two iterations and one lane. The legacy verifier assumes Node `scrypt(password, saltString, 64)` defaults (`N=16384,r=8,p=1`) with `salt.hexDigest` storage; the old TypeScript implementation was not supplied for direct verification. UUIDv7 strings identify new records; database text IDs also accept existing CUIDs.
 
-Sign-in limits are shared in Redis: 10 attempts/minute per socket-peer IP + case-insensitive username. Redis failures fail sign-in closed. Forwarded IP headers are intentionally not trusted; configure a trusted-proxy boundary before using forwarded addresses in production. Unit tests use an in-process limiter. Requests are capped at 1 MiB. Dimensions and footprints are limited to 1,000 tiles per axis.
+Sign-in limits are shared in Redis: 10 attempts/minute per visitor IP + case-insensitive username. Redis failures fail sign-in closed. Behind a proxy the visitor is the last `X-Forwarded-For` entry, which is trusted only when the connection comes from a private or loopback address, as Caddy's does. Unit tests use an in-process limiter. Requests are capped at 1 MiB. Dimensions and footprints are limited to 1,000 tiles per axis.
 
 Invites expire after seven days, are stored hashed and may be shared with multiple members. Acceptance is idempotent. Owner status remains authoritative on `spaces.creator_id`. Element changes and space deletion enqueue durable invalidations in the same transaction. A worker publishes `{"type":"space.updated","spaceId":"...","eventId":123}` on Redis channel `space.updated`, then acknowledges the outbox entry. Delivery is at least once; subscribers must reload idempotently. Pub/Sub only reaches online subscribers, so reconnecting rooms must load current state from PostgreSQL.
 
@@ -92,21 +92,7 @@ COMMIT;
 
 ### Routing multiple nodes
 
-Use a stable upstream pool and hash `spaceId` from the WebSocket URL. Realtime validates the query value against the join payload. Keep one authoritative room per space by draining or reconnecting affected sockets when changing the upstream pool. Redis carries layout invalidations between nodes. [Caddy load-balancing documentation](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#load-balancing)
-
-```caddyfile
-handle /ws {
-    @room query spaceId=*
-    handle @room {
-        reverse_proxy realtime-a:8081 realtime-b:8081 {
-            lb_policy query spaceId
-        }
-    }
-    handle {
-        respond "spaceId required" 400
-    }
-}
-```
+The [Caddyfile](../infra/caddy/Caddyfile) implements this for local and production stacks. Use a stable upstream pool and hash `spaceId` from the WebSocket URL. Realtime validates the query value against the join payload. Keep one authoritative room per space by draining or reconnecting affected sockets when changing the upstream pool. Redis carries layout invalidations between nodes. [Caddy load-balancing documentation](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#load-balancing)
 
 Realtime `/metrics` exposes active connections, active room actors, message counters by direction, and a histogram for encoding and queuing broadcasts. Keep it on private routing. A graceful restart sends `error` with code `server-restart` and closes sockets with 1012 so clients can reconnect.
 
@@ -131,7 +117,7 @@ $env:TEST_S3_ENDPOINT = 'http://localhost:9000'
 go test -tags integration ./...
 ```
 
-`TEST_DATABASE_URL` can point the HTTP suite at an existing PostgreSQL instance; tests create and remove an isolated schema, leaving application tables intact. The original v0 `tests/index.test.js` is absent from this repository. The new Go HTTP contract suite covers the supplied PRD, but cannot prove parity with that missing suite. CI is paused and only runs when started manually from the Actions tab. It runs unit, race, PostgreSQL testcontainer, Redis and MinIO checks, verifies sqlc/type generation drift and builds the container.
+`TEST_DATABASE_URL` can point the HTTP suite at an existing PostgreSQL instance; tests create and remove an isolated schema, leaving application tables intact. The original v0 `tests/index.test.js` is absent from this repository. The new Go HTTP contract suite covers the supplied PRD, but cannot prove parity with that missing suite. CI is paused and only runs when started manually from the Actions tab. It runs unit, race, PostgreSQL testcontainer, Redis and object storage checks, verifies sqlc/type generation drift and builds the container.
 
 `/healthz` reports process liveness; `/readyz` checks DB and Redis with a two-second deadline. `/metrics` exports HTTP requests/durations by route template, DB pool gauges, and Go runtime metrics. JSON request logs include request ID, authenticated user ID, status and latency; request bodies and credentials are not logged. Deploy metrics behind private routing. SIGTERM stops accepting requests and drains for at most 15 seconds.
 
