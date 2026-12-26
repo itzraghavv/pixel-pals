@@ -55,6 +55,9 @@ type roomFocus struct {
 	since  map[string]time.Time
 	save   func(*activity.FocusTimer)
 	credit func(userID string, at time.Time, seconds int)
+	// pending means that a stored timer may exist but could not be read yet; reload tries again.
+	pending bool
+	reload  func()
 }
 
 // focused is the focus time that has passed by t, in whole seconds.
@@ -110,6 +113,24 @@ func (r *room) restoreFocus(timer *activity.FocusTimer) {
 	}
 }
 
+// focusLoaded finishes a load that failed when the room opened.
+func (r *room) focusLoaded(timer *activity.FocusTimer) {
+	if !r.focus.pending {
+		return
+	}
+	r.focus.pending = false
+	r.restoreFocus(timer)
+	if r.focus.timer == nil {
+		return
+	}
+	for userID := range r.players {
+		if r.focusMember(userID) {
+			r.focus.since[userID] = r.now()
+		}
+	}
+	r.broadcast("", message{"focus", r.focusState()})
+}
+
 func (r *room) saveFocus() {
 	if r.focus.save == nil {
 		return
@@ -130,6 +151,10 @@ func (r *room) focusCommand(c *client, in focusRequest) {
 	}
 	switch in.Action {
 	case "start":
+		if r.focus.pending {
+			r.focus.reload() // Starting now could overwrite a timer that is still running.
+			return
+		}
 		if r.focus.timer != nil {
 			return
 		}
@@ -173,6 +198,10 @@ func (r *room) stopFocus() {
 
 // tickFocus records progress regularly, so a crash loses little, and expires old timers.
 func (r *room) tickFocus() {
+	if r.focus.pending {
+		r.focus.reload()
+		return
+	}
 	if r.focus.timer == nil {
 		return
 	}

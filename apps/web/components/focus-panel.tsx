@@ -151,6 +151,12 @@ function Standings({
     refetchOnMount: "always",
     refetchInterval: running ? 15_000 : false,
   });
+  const { refetch } = stats;
+  useEffect(() => {
+    if (!running) return;
+    // The last seconds are saved just after the timer stops.
+    return () => void setTimeout(refetch, 1500);
+  }, [running, refetch]);
   if (stats.error)
     return <ErrorNote error={stats.error} onRetry={() => stats.refetch()} />;
   if (!stats.data) return null;

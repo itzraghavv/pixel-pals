@@ -23,6 +23,8 @@ const (
 	pongTimeout  = 45 * time.Second
 	writeTimeout = 5 * time.Second
 	roomIdle     = 60 * time.Second
+
+	focusLoadTimeout = 500 * time.Millisecond
 )
 
 type Repository interface {
@@ -460,6 +462,7 @@ func (s *Server) bindFocus(r *room, spaceID string) {
 	if store == nil {
 		return
 	}
+	r.focus.reload = func() { go s.reloadFocus(r, spaceID) }
 	r.focus.save = func(timer *activity.FocusTimer) {
 		s.later(func(ctx context.Context) error { return store.SetTimer(ctx, spaceID, timer) })
 	}
@@ -474,15 +477,30 @@ func (s *Server) bindFocus(r *room, spaceID string) {
 	}
 }
 
-// loadFocus restores a timer that outlived its room. Failing to must not block joining.
+// loadFocus restores a timer that outlived its room. Redis must not hold up joining, so a slow
+// or failed read is repeated in the background.
 func (s *Server) loadFocus(ctx context.Context, r *room, spaceID string) {
 	if s.options.Focus == nil {
 		return
 	}
+	ctx, cancel := context.WithTimeout(ctx, focusLoadTimeout)
+	defer cancel()
+	timer, err := s.options.Focus.Timer(ctx, spaceID)
+	if err != nil {
+		r.focus.pending = true
+		s.log.Warn("could not load focus timer", "space_id", spaceID, "error", err)
+		return
+	}
+	r.restoreFocus(timer)
+}
+
+func (s *Server) reloadFocus(r *room, spaceID string) {
+	ctx, cancel := context.WithTimeout(s.ctx, taskTimeout)
+	defer cancel()
 	timer, err := s.options.Focus.Timer(ctx, spaceID)
 	if err != nil {
 		s.log.Warn("could not load focus timer", "space_id", spaceID, "error", err)
 		return
 	}
-	r.restoreFocus(timer)
+	r.call(s.ctx, func() { r.focusLoaded(timer) })
 }
