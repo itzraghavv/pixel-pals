@@ -727,6 +727,8 @@ export interface components {
             role: "owner" | "member";
             areas: components["schemas"]["AreaTile"][];
             replayEnabled: boolean;
+            /** @description Whether this server has voice and video set up. */
+            callsEnabled: boolean;
         };
         AreaTile: {
             x: number;

@@ -159,7 +159,7 @@ export function World({ space, reload }: { space: Space; reload: () => void }) {
           </Button>
         </div>
         <Minimap session={session} view={view} />
-        <CallDock session={session} />
+        {space.callsEnabled && <CallDock session={session} />}
         <EmoteBar session={session} />
         {status === "closed" && endReason && (
           <Ended reason={endReason} onRejoin={() => session.start()} />
