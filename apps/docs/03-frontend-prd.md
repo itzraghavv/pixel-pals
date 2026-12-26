@@ -14,7 +14,7 @@
 > | FE-Q-01 | ESLint and types run in the manual Web workflow. Prettier runs locally with `pnpm format`. |
 > | `media` store, A/V tiles | Built; see [15](./15-nearby-av-prd.md). The state lives in `lib/av/call.ts`. |
 >
-> Differences from the plan below: route protection runs in the browser, because the refresh cookie is only sent to `/api/v1/auth` and Next.js cannot see it; the few UI components are written with Tailwind instead of shadcn/ui; the sprites are original, so no outside art needs credit. The editor saves through a new `PUT /space/{id}/layout`, which replaces the layout in one transaction.
+> Differences from the plan below: route protection runs in the browser, because the refresh cookie is only sent to `/api/v1/auth` and Next.js cannot see it; the few UI components are written with Tailwind instead of shadcn/ui; the sprites are original, so no outside art needs credit. The editor saves through a new `PUT /space/{id}/layout`, which replaces the layout in one transaction and refuses a save from a tab that opened an older layout.
 
 ## 1. Goals
 
