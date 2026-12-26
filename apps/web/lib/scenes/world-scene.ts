@@ -3,7 +3,14 @@ import { isSheetSize } from "../sheet";
 import { layoutOf } from "../editor/layout";
 import { phaseAt } from "../world/focus";
 import { drawDesks } from "./desks";
-import { parseDimensions, type Direction, type Footprint } from "../world/grid";
+import {
+  parseDimensions,
+  type Direction,
+  type Footprint,
+  type Point,
+} from "../world/grid";
+import { spreadLabels } from "../world/labels";
+import { dragBy, keepInside } from "../world/view";
 import {
   NEARBY_RADIUS,
   STEP_MS,
@@ -15,6 +22,10 @@ import { TILE, TileScene, UI_FONT } from "./tile-scene";
 
 const ROWS: Record<Direction, number> = { down: 0, left: 1, right: 2, up: 3 };
 const REMOTE_MS = 120;
+/** How far a press may wander, in canvas pixels, and still be a click. */
+const CLICK_SLOP = 12;
+/** The view returns to you when you walk this close to its edge, or past it. */
+const EDGE = TILE * 1.5;
 
 type Actor = {
   body: Phaser.GameObjects.Container;
@@ -32,13 +43,19 @@ type Actor = {
 };
 
 const PAL_SIZE = TILE * 0.75;
-const EMOTE_Y = -68;
+/** Where the bottom of a name sits, from the avatar's feet. */
+const LABEL_Y = -50;
+const EMOTE_GAP = 18;
 
 /** Draws a WorldSession. It never changes the session except for click-to-walk. */
 export class WorldScene extends TileScene {
   private readonly actors = new Map<string, Actor>();
   private ring?: Phaser.GameObjects.Graphics;
   private following: string | null = null;
+  /** The point of the map in the middle of the screen. */
+  private center: Point | null = null;
+  /** The view was dragged, so it stays where it was put. */
+  private dragged = false;
   private stopListening: (() => void)[] = [];
   private focusPhase: "focus" | "break" | null = null;
   private tables: Phaser.GameObjects.Container[] = [];
@@ -63,7 +80,10 @@ export class WorldScene extends TileScene {
       events.on("moved", ({ player, snap }) => this.place(player, snap)),
       events.on("left", (id) => this.remove(id)),
       events.on("layout", () => this.drawSpace()),
-      events.on("focus-user", (id) => this.follow(id)),
+      events.on("focus-user", (id) => {
+        this.dragged = false;
+        this.follow(id);
+      }),
       events.on("pal-changed", (player) => this.dressPal(player)),
       events.on("cared", ({ userId, action }) => this.react(userId, action)),
       store.subscribe((state, previous) => {
@@ -80,16 +100,100 @@ export class WorldScene extends TileScene {
     drawDesks(desks, store.getState().desks);
     this.events.once("shutdown", this.stop, this);
     this.events.once("destroy", this.stop, this);
+    this.cameras.main.setRoundPixels(true);
+    this.listenToPointer();
+    this.drawSpace();
+    this.reset();
+    this.drawTables();
+  }
+
+  /** A drag moves the view; a press that stays put walks there. */
+  private listenToPointer(): void {
+    // Only the first finger drags.
+    let held: Phaser.Input.Pointer | null = null;
+    let moved = false;
+    this.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
+      if (held?.isDown) return;
+      held = pointer;
+      moved = false;
+    });
+    this.input.on("pointermove", (pointer: Phaser.Input.Pointer) => {
+      if (pointer !== held || !pointer.isDown || !this.center) return;
+      if (!moved && pointer.getDistance() <= CLICK_SLOP) return;
+      // Include the first few pixels, so the map does not lag behind the pointer.
+      const from = moved
+        ? pointer.prevPosition
+        : { x: pointer.downX, y: pointer.downY };
+      moved = true;
+      this.dragged = true;
+      this.game.canvas.style.cursor = "grabbing";
+      const { zoom } = this.cameras.main;
+      this.center = dragBy(
+        this.center,
+        { x: (pointer.x - from.x) / zoom, y: (pointer.y - from.y) / zoom },
+        this.mapSize(),
+      );
+    });
+    const release = (pointer: Phaser.Input.Pointer) => {
+      if (pointer !== held) return false;
+      held = null;
+      this.game.canvas.style.cursor = "";
+      return !moved;
+    };
+    this.input.on("pointerupoutside", release);
     this.input.on("pointerup", (pointer: Phaser.Input.Pointer) => {
-      if (pointer.getDistance() > 12) return;
+      if (!release(pointer)) return;
       const { x, y } = pointer.positionToCamera(
         this.cameras.main,
       ) as Phaser.Math.Vector2;
       this.session.walkTo({ x: Math.floor(x / TILE), y: Math.floor(y / TILE) });
     });
-    this.drawSpace();
-    this.reset();
-    this.drawTables();
+  }
+
+  private mapSize() {
+    return { width: this.size.width * TILE, height: this.size.height * TILE };
+  }
+
+  private viewSize() {
+    const { width, height, zoom } = this.cameras.main;
+    return { width: width / zoom, height: height / zoom };
+  }
+
+  protected override fitCamera(): void {
+    super.fitCamera();
+    if (!this.cameras?.main) return;
+    // moveCamera keeps to the edges itself, because a drag may go past them.
+    this.cameras.main.useBounds = false;
+    if (this.center && !this.dragged)
+      this.center = keepInside(this.center, this.viewSize(), this.mapSize());
+  }
+
+  /** Glides after the person being followed, unless the view was dragged. */
+  private moveCamera(): void {
+    const body = this.actors.get(this.following ?? "")?.body;
+    if (body && !(this.dragged && this.center)) {
+      const goal = keepInside(
+        { x: body.x, y: body.y - TILE / 2 },
+        this.viewSize(),
+        this.mapSize(),
+      );
+      const from = this.center ?? goal;
+      this.center = {
+        x: from.x + (goal.x - from.x) * 0.18,
+        y: from.y + (goal.y - from.y) * 0.18,
+      };
+    }
+    if (this.center) this.cameras.main.centerOn(this.center.x, this.center.y);
+  }
+
+  /** Whether a point of the map is on screen and clear of the edges. */
+  private inView({ x, y }: Point): boolean {
+    if (!this.center) return false;
+    const { width, height } = this.viewSize();
+    return (
+      Math.abs(x - this.center.x) < width / 2 - EDGE &&
+      Math.abs(y - this.center.y) < height / 2 - EDGE
+    );
   }
 
   /** The part of the map on screen, in tiles, for the minimap. */
@@ -105,13 +209,31 @@ export class WorldScene extends TileScene {
     };
   }
 
+  /** Your avatar and name on screen, in CSS pixels of the page. */
+  selfBox(): Footprint | null {
+    const self = this.actors.get(this.session.store.getState().selfId ?? "");
+    if (!self) return null;
+    const { worldView, zoom } = this.cameras.main;
+    const canvas = this.game.canvas.getBoundingClientRect();
+    const scale = zoom / window.devicePixelRatio;
+    const width = Math.max(TILE, self.label.width);
+    const height = self.label.height - self.label.y;
+    return {
+      x: canvas.x + (self.body.x - width / 2 - worldView.x) * scale,
+      y: canvas.y + (self.body.y - height - worldView.y) * scale,
+      width: width * scale,
+      height: height * scale,
+    };
+  }
+
   override update(time: number): void {
     const { focus } = this.session.store.getState();
     const phase = focus ? phaseAt(focus, Date.now()).name : null;
     if (phase !== this.focusPhase) this.paintLabels();
+    this.placeLabels();
     for (const actor of this.actors.values()) {
       actor.body.setDepth(10.5 + actor.body.y);
-      if (actor.emote) this.placeEmote(actor.body, actor.emote);
+      if (actor.emote) this.placeEmote(actor, actor.emote);
       // A small hop while the owner walks.
       actor.pal
         ?.setDepth(10.4 + actor.pal.y)
@@ -128,6 +250,7 @@ export class WorldScene extends TileScene {
     const self = this.actors.get(this.session.store.getState().selfId ?? "");
     this.ring?.setVisible(Boolean(self));
     if (self) this.ring?.setPosition(self.body.x, self.body.y - TILE / 2);
+    this.moveCamera();
   }
 
   private stop(): void {
@@ -177,20 +300,20 @@ export class WorldScene extends TileScene {
   }
 
   private follow(id: string): void {
-    const actor = this.actors.get(id);
-    if (!actor || this.following === id) return;
-    this.following = id;
-    this.cameras.main.startFollow(actor.body, true, 0.18, 0.18, 0, TILE / 2);
+    if (this.actors.has(id)) this.following = id;
   }
 
   private place(player: Player, snap: boolean): void {
     const actor = this.actors.get(player.userId) ?? this.addActor(player);
     const isSelf = player.userId === this.session.store.getState().selfId;
-    if (isSelf && !snap) this.follow(player.userId);
     this.dress(actor, player.avatarUrl);
     actor.dir = player.dir;
     const x = (player.x + 0.5) * TILE;
     const y = (player.y + 1) * TILE;
+    if (isSelf && !snap) {
+      this.follow(player.userId);
+      if (!this.inView({ x, y })) this.dragged = false;
+    }
     this.tweens.killTweensOf(actor.body);
     const from = { x: actor.body.x, y: actor.body.y };
     const tile = `${player.x},${player.y}`;
@@ -222,7 +345,7 @@ export class WorldScene extends TileScene {
       .setOrigin(0.5, 1)
       .setVisible(false);
     const label = this.add
-      .text(0, -50, player.username, {
+      .text(0, LABEL_Y, player.username, {
         fontFamily: UI_FONT,
         fontSize: "12px",
         color: "#ffffff",
@@ -334,20 +457,44 @@ export class WorldScene extends TileScene {
     this.actors.delete(id);
     if (this.following === id) {
       this.following = null;
-      this.cameras.main.stopFollow();
       const { selfId } = this.session.store.getState();
       if (selfId && selfId !== id) this.follow(selfId);
     }
   }
 
+  /** Moves names apart where people stand close together. Yours never moves. */
+  private placeLabels(): void {
+    const { selfId } = this.session.store.getState();
+    const actors = [...this.actors]
+      .sort(
+        ([a], [b]) =>
+          Number(b === selfId) - Number(a === selfId) || a.localeCompare(b),
+      )
+      .map(([, actor]) => actor);
+    const shifts = spreadLabels(
+      actors.map(({ body, label }) => ({
+        x: body.x - label.width / 2,
+        y: body.y + LABEL_Y - label.height,
+        width: label.width,
+        height: label.height,
+      })),
+      this.cameras.main.getBounds().y,
+      // Just under the feet.
+      actors[0] ? actors[0].label.height - LABEL_Y : 0,
+    );
+    actors.forEach(({ label }, i) => label.setY(LABEL_Y + shifts[i]!));
+  }
+
   /** Above the name, or beside the avatar where the map has no room above. */
   private placeEmote(
-    body: Phaser.GameObjects.Container,
+    { body, label }: Actor,
     emote: Phaser.GameObjects.Text,
   ): void {
+    // A name under the feet leaves the usual place free.
+    const above = Math.min(LABEL_Y, label.y) - EMOTE_GAP;
     const lowest = this.cameras.main.getBounds().y - body.y + emote.height;
-    if (lowest <= EMOTE_Y + 4) {
-      emote.setPosition(0, EMOTE_Y);
+    if (lowest <= above + 4) {
+      emote.setPosition(0, above);
       return;
     }
     const side = body.x + TILE * 1.5 > this.size.width * TILE ? -1 : 1;
@@ -367,7 +514,7 @@ export class WorldScene extends TileScene {
       const emote = emotes[id];
       if (!emote) continue;
       actor.emote = this.add
-        .text(0, EMOTE_Y, emote.emoji, {
+        .text(0, LABEL_Y - EMOTE_GAP, emote.emoji, {
           fontFamily: UI_FONT,
           fontSize: "20px",
           color: "#1d2b3a",

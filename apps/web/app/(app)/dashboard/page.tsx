@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Header } from "@/components/header";
+import { InviteDialog } from "@/components/invite-dialog";
 import { SpacePreview } from "@/components/space-preview";
 import {
   Button,
@@ -145,17 +146,16 @@ function SpaceCard({ space, owned }: { space: SpaceSummary; owned: boolean }) {
           )}
         </div>
       </div>
-      <Dialog
-        title={`Invite people to ${space.name}`}
+      <InviteDialog
+        space={space}
         open={open === "invite"}
         onClose={() => setOpen(null)}
-      >
-        <InviteLink id={space.id} />
-      </Dialog>
+      />
       <Dialog
         title={`Delete ${space.name}?`}
         open={open === "delete"}
         onClose={() => setOpen(null)}
+        busy={remove.isPending}
       >
         <p>
           Its layout and chat history are deleted, and everyone inside is
@@ -170,53 +170,12 @@ function SpaceCard({ space, owned }: { space: SpaceSummary; owned: boolean }) {
           >
             Delete space
           </Button>
-          <Button onClick={() => setOpen(null)}>Keep space</Button>
+          <Button disabled={remove.isPending} onClick={() => setOpen(null)}>
+            Keep space
+          </Button>
         </div>
       </Dialog>
     </article>
-  );
-}
-
-function InviteLink({ id }: { id: string }) {
-  const [copied, setCopied] = useState<boolean | null>(null);
-  const invite = useQuery({
-    queryKey: ["invite", id],
-    queryFn: () => api.invite(id),
-    staleTime: Infinity,
-  });
-  if (invite.isPending) return <Loading>Creating a link</Loading>;
-  if (invite.error)
-    return (
-      <ErrorNote error={invite.error} onRetry={() => void invite.refetch()} />
-    );
-  const url = `${window.location.origin}/invite/${invite.data.token}`;
-  const copy = () =>
-    navigator.clipboard.writeText(url).then(
-      () => setCopied(true),
-      () => setCopied(false),
-    );
-  return (
-    <>
-      <Field
-        label="Invite link"
-        hint="Anyone with this link can join for the next 7 days."
-        readOnly
-        value={url}
-        onFocus={(event) => event.currentTarget.select()}
-      />
-      <div className="flex items-center gap-3">
-        <Button tone="primary" onClick={copy}>
-          Copy link
-        </Button>
-        <p role="status">
-          {copied === true
-            ? "Link copied."
-            : copied === false
-              ? "Select the link and copy it."
-              : ""}
-        </p>
-      </div>
-    </>
   );
 }
 

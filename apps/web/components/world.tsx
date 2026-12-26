@@ -15,6 +15,7 @@ import { DeskOverlay } from "./desk-overlay";
 import { EmoteBar } from "./emote-bar";
 import { FocusPanel } from "./focus-panel";
 import { GamesPanel } from "./games-panel";
+import { InviteDialog } from "./invite-dialog";
 import { Minimap } from "./minimap";
 import { PeoplePanel } from "./people-panel";
 import { Button, ButtonLink } from "./ui";
@@ -39,6 +40,7 @@ function socketUrl(): string {
 export function World({ space, reload }: { space: Space; reload: () => void }) {
   const stage = useRef<HTMLDivElement>(null);
   const scene = useRef<WorldScene | null>(null);
+  const [inviting, setInviting] = useState(false);
   const [session] = useState(
     () =>
       new WorldSession({
@@ -52,6 +54,7 @@ export function World({ space, reload }: { space: Space; reload: () => void }) {
 
   useEffect(() => session.setSpace(space), [session, space]);
   const view = useCallback(() => scene.current?.view() ?? null, []);
+  const selfBox = useCallback(() => scene.current?.selfBox() ?? null, []);
 
   useEffect(() => {
     session.start();
@@ -129,12 +132,21 @@ export function World({ space, reload }: { space: Space; reload: () => void }) {
         <h1 className="mr-auto text-2xl wrap-anywhere">{space.name}</h1>
         <RecordingControls session={session} space={space} reload={reload} />
         {space.role === "owner" && (
-          <Link
-            href={`/space/${space.id}/edit`}
-            className="underline underline-offset-4"
-          >
-            Edit space
-          </Link>
+          <>
+            <button
+              type="button"
+              className="underline underline-offset-4"
+              onClick={() => setInviting(true)}
+            >
+              Invite
+            </button>
+            <Link
+              href={`/space/${space.id}/edit`}
+              className="underline underline-offset-4"
+            >
+              Edit space
+            </Link>
+          </>
         )}
         <StatusPill status={status} />
       </header>
@@ -142,7 +154,7 @@ export function World({ space, reload }: { space: Space; reload: () => void }) {
         <div
           ref={stage}
           role="img"
-          aria-label={`${space.name}. Move with the arrow keys or WASD, or click a tile to walk there.`}
+          aria-label={`${space.name}. Move with the arrow keys or WASD, or click a tile to walk there. Drag to look around.`}
           className="absolute inset-0 overflow-hidden [&_canvas]:block [&_canvas]:touch-none"
         />
         <div className="absolute bottom-3 left-3 flex">
@@ -159,7 +171,7 @@ export function World({ space, reload }: { space: Space; reload: () => void }) {
             +
           </Button>
         </div>
-        <Minimap session={session} view={view} />
+        <Minimap session={session} view={view} selfBox={selfBox} />
         {space.callsEnabled && <CallDock session={session} />}
         <EmoteBar session={session} />
         <DeskOverlay session={session} isOwner={space.role === "owner"} />
@@ -168,6 +180,11 @@ export function World({ space, reload }: { space: Space; reload: () => void }) {
         )}
       </main>
       <SidePanel session={session} isOwner={space.role === "owner"} />
+      <InviteDialog
+        space={space}
+        open={inviting}
+        onClose={() => setInviting(false)}
+      />
     </div>
   );
 }

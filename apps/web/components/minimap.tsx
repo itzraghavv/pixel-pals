@@ -5,21 +5,25 @@ import { useStore } from "zustand";
 import type { Space } from "@/lib/api/client";
 import { floorColors } from "@/lib/floor";
 import { parseDimensions, type Footprint } from "@/lib/world/grid";
-import { fitMinimap, minimapTile } from "@/lib/world/minimap";
+import { overlaps } from "@/lib/world/labels";
+import { fitMinimap } from "@/lib/world/minimap";
 import type { RoomState, WorldSession } from "@/lib/world/session";
 import { Button } from "./ui";
 
 const BOX = { width: 176, height: 132 };
 const HIDDEN_KEY = "pixel-pals:minimap-hidden";
 
-/** An overview of the whole space. Clicking it walks there. */
+/** An overview of the whole space, to look at only. */
 export function Minimap({
   session,
   view,
+  selfBox,
 }: {
   session: WorldSession;
   /** The part of the map on screen, in tiles, once the world is drawn. */
   view: () => Footprint | null;
+  /** Your avatar and name on screen, in CSS pixels of the page. */
+  selfBox: () => Footprint | null;
 }) {
   const [open, setOpen] = useState(() => !readHidden());
   const toggle = () => {
@@ -65,7 +69,7 @@ export function Minimap({
       >
         Map
       </Button>
-      {open && <Picture session={session} view={view} />}
+      {open && <Picture session={session} view={view} selfBox={selfBox} />}
     </div>
   );
 }
@@ -80,9 +84,11 @@ function isShortcut({ key, code }: KeyboardEvent): boolean {
 function Picture({
   session,
   view,
+  selfBox,
 }: {
   session: WorldSession;
   view: () => Footprint | null;
+  selfBox: () => Footprint | null;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   // Follow layout edits so the picture changes shape with the space.
@@ -109,6 +115,12 @@ function Picture({
     let frame = 0;
     const paint = () => {
       frame = requestAnimationFrame(paint);
+      // Fade while it would hide you, which happens near the edges of the map.
+      const self = selfBox();
+      target.toggleAttribute(
+        "data-faded",
+        !!self && overlaps(self, target.getBoundingClientRect()),
+      );
       const { players, nearby, selfId } = session.store.getState();
       const seen = view();
       const next = [players, nearby, selfId, seen?.x, seen?.y, seen?.width];
@@ -131,26 +143,26 @@ function Picture({
     paint();
     return () => cancelAnimationFrame(frame);
     // map and size both follow from space.
-  }, [session, space, view, map.width, map.height, size.width, size.height]);
+  }, [
+    session,
+    space,
+    view,
+    selfBox,
+    map.width,
+    map.height,
+    size.width,
+    size.height,
+  ]);
 
   return (
+    // It takes clicks and does nothing with them, or the world behind would walk you.
     <canvas
       ref={canvas}
       role="img"
-      aria-label="Minimap. Click to walk there."
+      aria-label="Minimap"
       data-self={selfId ?? undefined}
       style={{ width: size.width }}
-      className="pixel-edge pointer-events-auto m-[3px] h-auto max-w-32 cursor-pointer touch-none md:max-w-none"
-      onClick={(event) => {
-        const box = event.currentTarget.getBoundingClientRect();
-        session.walkTo(
-          minimapTile(
-            { x: event.clientX - box.left, y: event.clientY - box.top },
-            box,
-            map,
-          ),
-        );
-      }}
+      className="pixel-edge pointer-events-auto m-[3px] h-auto max-w-32 transition-opacity data-faded:opacity-25 md:max-w-none"
     />
   );
 }
