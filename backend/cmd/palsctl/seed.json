@@ -1,0 +1,71 @@
+{
+  "avatars": [
+    {"id": "avatar-fern", "name": "Fern", "imageUrl": "/assets/avatars/fern.png"},
+    {"id": "avatar-juno", "name": "Juno", "imageUrl": "/assets/avatars/juno.png"},
+    {"id": "avatar-moss", "name": "Moss", "imageUrl": "/assets/avatars/moss.png"},
+    {"id": "avatar-pip", "name": "Pip", "imageUrl": "/assets/avatars/pip.png"},
+    {"id": "avatar-wren", "name": "Wren", "imageUrl": "/assets/avatars/wren.png"},
+    {"id": "avatar-otis", "name": "Otis", "imageUrl": "/assets/avatars/otis.png"}
+  ],
+  "elements": [
+    {"id": "element-wall", "width": 1, "height": 1, "static": true, "imageUrl": "/assets/elements/wall.png"},
+    {"id": "element-desk", "width": 2, "height": 1, "static": true, "imageUrl": "/assets/elements/desk.png"},
+    {"id": "element-plant", "width": 1, "height": 1, "static": true, "imageUrl": "/assets/elements/plant.png"},
+    {"id": "element-sofa", "width": 2, "height": 1, "static": true, "imageUrl": "/assets/elements/sofa.png"},
+    {"id": "element-bookshelf", "width": 2, "height": 1, "static": true, "imageUrl": "/assets/elements/bookshelf.png"},
+    {"id": "element-table", "width": 2, "height": 2, "static": true, "imageUrl": "/assets/elements/table.png"},
+    {"id": "element-lamp", "width": 1, "height": 1, "static": true, "imageUrl": "/assets/elements/lamp.png"},
+    {"id": "element-rug", "width": 4, "height": 3, "static": false, "imageUrl": "/assets/elements/rug.png"},
+    {"id": "element-tree", "width": 2, "height": 2, "static": true, "imageUrl": "/assets/elements/tree.png"},
+    {"id": "element-pond", "width": 4, "height": 3, "static": true, "imageUrl": "/assets/elements/pond.png"},
+    {"id": "element-flowers", "width": 1, "height": 1, "static": false, "imageUrl": "/assets/elements/flowers.png"},
+    {"id": "element-path", "width": 1, "height": 1, "static": false, "imageUrl": "/assets/elements/path.png"},
+    {"id": "element-hedge", "width": 1, "height": 1, "static": true, "imageUrl": "/assets/elements/hedge.png"},
+    {"id": "element-bench", "width": 2, "height": 1, "static": true, "imageUrl": "/assets/elements/bench.png"}
+  ],
+  "maps": [
+    {"id": "map-lounge", "name": "Lounge", "width": 20, "height": 14, "thumbnail": "/assets/maps/lounge.png", "elements": [
+      ["element-wall", 0, 0], ["element-wall", 1, 0], ["element-wall", 2, 0], ["element-wall", 3, 0], ["element-wall", 4, 0], ["element-wall", 5, 0],
+      ["element-wall", 6, 0], ["element-wall", 7, 0], ["element-wall", 8, 0], ["element-wall", 9, 0], ["element-wall", 10, 0], ["element-wall", 11, 0],
+      ["element-wall", 12, 0], ["element-wall", 13, 0], ["element-wall", 14, 0], ["element-wall", 15, 0], ["element-wall", 16, 0], ["element-wall", 17, 0],
+      ["element-wall", 18, 0], ["element-wall", 19, 0], ["element-wall", 0, 1], ["element-wall", 19, 1], ["element-wall", 0, 2], ["element-wall", 19, 2],
+      ["element-wall", 0, 3], ["element-wall", 19, 3], ["element-wall", 0, 4], ["element-wall", 19, 4], ["element-wall", 0, 5], ["element-wall", 19, 5],
+      ["element-wall", 0, 6], ["element-wall", 19, 6], ["element-wall", 0, 7], ["element-wall", 19, 7], ["element-wall", 0, 8], ["element-wall", 19, 8],
+      ["element-wall", 0, 9], ["element-wall", 19, 9], ["element-wall", 0, 10], ["element-wall", 19, 10], ["element-wall", 0, 11], ["element-wall", 19, 11],
+      ["element-wall", 0, 12], ["element-wall", 19, 12], ["element-wall", 0, 13], ["element-wall", 19, 13], ["element-wall", 0, 13], ["element-wall", 1, 13],
+      ["element-wall", 2, 13], ["element-wall", 3, 13], ["element-wall", 4, 13], ["element-wall", 5, 13], ["element-wall", 6, 13], ["element-wall", 7, 13],
+      ["element-wall", 8, 13], ["element-wall", 11, 13], ["element-wall", 12, 13], ["element-wall", 13, 13], ["element-wall", 14, 13], ["element-wall", 15, 13],
+      ["element-wall", 16, 13], ["element-wall", 17, 13], ["element-wall", 18, 13], ["element-wall", 19, 13], ["element-wall", 13, 1], ["element-wall", 13, 2],
+      ["element-wall", 13, 3], ["element-wall", 13, 5], ["element-wall", 14, 6], ["element-wall", 15, 6], ["element-wall", 16, 6], ["element-wall", 17, 6],
+      ["element-wall", 18, 6], ["element-bookshelf", 1, 1], ["element-bookshelf", 3, 1], ["element-bookshelf", 5, 1], ["element-plant", 7, 1], ["element-lamp", 12, 1],
+      ["element-rug", 3, 5], ["element-sofa", 4, 4], ["element-sofa", 4, 8], ["element-plant", 1, 9], ["element-desk", 9, 4], ["element-desk", 9, 8],
+      ["element-desk", 12, 8], ["element-desk", 12, 11], ["element-desk", 9, 11], ["element-table", 15, 2], ["element-plant", 18, 1], ["element-plant", 18, 5],
+      ["element-plant", 1, 12], ["element-lamp", 18, 12], ["element-lamp", 1, 4]
+    ]},
+    {"id": "map-garden", "name": "Garden", "width": 24, "height": 16, "thumbnail": "/assets/maps/garden.png", "elements": [
+      ["element-hedge", 0, 0], ["element-hedge", 0, 15], ["element-hedge", 1, 0], ["element-hedge", 1, 15], ["element-hedge", 2, 0], ["element-hedge", 2, 15],
+      ["element-hedge", 3, 0], ["element-hedge", 3, 15], ["element-hedge", 4, 0], ["element-hedge", 4, 15], ["element-hedge", 5, 0], ["element-hedge", 5, 15],
+      ["element-hedge", 6, 0], ["element-hedge", 6, 15], ["element-hedge", 7, 0], ["element-hedge", 7, 15], ["element-hedge", 8, 0], ["element-hedge", 8, 15],
+      ["element-hedge", 9, 0], ["element-hedge", 9, 15], ["element-hedge", 10, 0], ["element-hedge", 10, 15], ["element-hedge", 11, 0], ["element-hedge", 12, 0],
+      ["element-hedge", 13, 0], ["element-hedge", 13, 15], ["element-hedge", 14, 0], ["element-hedge", 14, 15], ["element-hedge", 15, 0], ["element-hedge", 15, 15],
+      ["element-hedge", 16, 0], ["element-hedge", 16, 15], ["element-hedge", 17, 0], ["element-hedge", 17, 15], ["element-hedge", 18, 0], ["element-hedge", 18, 15],
+      ["element-hedge", 19, 0], ["element-hedge", 19, 15], ["element-hedge", 20, 0], ["element-hedge", 20, 15], ["element-hedge", 21, 0], ["element-hedge", 21, 15],
+      ["element-hedge", 22, 0], ["element-hedge", 22, 15], ["element-hedge", 23, 0], ["element-hedge", 23, 15], ["element-hedge", 0, 1], ["element-hedge", 23, 1],
+      ["element-hedge", 0, 2], ["element-hedge", 23, 2], ["element-hedge", 0, 3], ["element-hedge", 23, 3], ["element-hedge", 0, 4], ["element-hedge", 23, 4],
+      ["element-hedge", 0, 5], ["element-hedge", 23, 5], ["element-hedge", 0, 6], ["element-hedge", 23, 6], ["element-hedge", 0, 7], ["element-hedge", 23, 7],
+      ["element-hedge", 0, 8], ["element-hedge", 23, 8], ["element-hedge", 0, 9], ["element-hedge", 23, 9], ["element-hedge", 0, 10], ["element-hedge", 23, 10],
+      ["element-hedge", 0, 11], ["element-hedge", 23, 11], ["element-hedge", 0, 12], ["element-hedge", 23, 12], ["element-hedge", 0, 13], ["element-hedge", 23, 13],
+      ["element-hedge", 0, 14], ["element-hedge", 23, 14], ["element-path", 11, 9], ["element-path", 12, 9], ["element-path", 11, 10], ["element-path", 12, 10],
+      ["element-path", 11, 11], ["element-path", 12, 11], ["element-path", 11, 12], ["element-path", 12, 12], ["element-path", 11, 13], ["element-path", 12, 13],
+      ["element-path", 11, 14], ["element-path", 12, 14], ["element-path", 11, 15], ["element-path", 12, 15], ["element-path", 3, 8], ["element-path", 4, 8],
+      ["element-path", 5, 8], ["element-path", 6, 8], ["element-path", 7, 8], ["element-path", 8, 8], ["element-path", 9, 8], ["element-path", 10, 8],
+      ["element-path", 11, 8], ["element-path", 12, 8], ["element-path", 13, 8], ["element-path", 14, 8], ["element-path", 15, 8], ["element-path", 16, 8],
+      ["element-path", 17, 8], ["element-path", 18, 8], ["element-path", 19, 8], ["element-path", 20, 8], ["element-pond", 10, 3], ["element-tree", 2, 2],
+      ["element-tree", 5, 1], ["element-tree", 19, 2], ["element-tree", 16, 1], ["element-tree", 2, 11], ["element-tree", 20, 11], ["element-tree", 6, 12],
+      ["element-bench", 4, 7], ["element-bench", 18, 7], ["element-bench", 7, 9], ["element-bench", 15, 9], ["element-flowers", 8, 3], ["element-flowers", 9, 6],
+      ["element-flowers", 14, 6], ["element-flowers", 15, 3], ["element-flowers", 9, 2], ["element-flowers", 14, 2], ["element-flowers", 3, 10], ["element-flowers", 5, 10],
+      ["element-flowers", 18, 10], ["element-flowers", 20, 9], ["element-flowers", 8, 13], ["element-flowers", 15, 13], ["element-flowers", 17, 12], ["element-flowers", 7, 5],
+      ["element-flowers", 17, 5]
+    ]}
+  ]
+}

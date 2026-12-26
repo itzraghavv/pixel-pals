@@ -30,7 +30,7 @@ go run ./cmd/api
 
 Environment files are examples; Go does not automatically load them. Set `S3_*` variables to enable uploads when running directly. The same Make targets are available as `make migrate`, `make seed`, `make api`, `make realtime`, `make generate` and `make test`.
 
-Seed creates `demo-admin`, `demo-user`, an avatar, a blocking element, and two templates. Re-running seed preserves existing data/passwords. Seed asset URLs are placeholders; replace them with hosted pixel art. To promote an existing user: `go run ./cmd/palsctl promote-admin <username>`, then sign in again for a new role claim. Admin sign-up is off by default and can only be enabled with both `APP_ENV=development` and `ALLOW_ADMIN_SIGNUP=true`.
+Seed creates `demo-admin`, `demo-user` and the catalogue in [seed.json](cmd/palsctl/seed.json): avatars, elements and map templates. Re-running seed preserves existing data/passwords. The pictures are served by the web app, which draws them with `apps/web/scripts/make-art.mjs`, so their addresses are relative. To promote an existing user: `go run ./cmd/palsctl promote-admin <username>`, then sign in again for a new role claim. Admin sign-up is off by default and can only be enabled with both `APP_ENV=development` and `ALLOW_ADMIN_SIGNUP=true`.
 
 ## API and compatibility
 

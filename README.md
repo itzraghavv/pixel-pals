@@ -2,7 +2,7 @@
 
 A small realtime 2D world where position provides context: walk up to people and chat with whoever is nearby. This is an infrastructure and learning project built around a Go HTTP API, a stateful realtime service, and a Next.js client.
 
-The HTTP API and realtime service implement their P0/P1 scope, including space, nearby and direct text chat with space history. The web app is currently a starter. A playable client and proximity A/V remain upcoming milestones. See the [product requirements](apps/docs/PRD.md) and [roadmap](apps/docs/06-roadmap.md).
+The HTTP API and realtime service implement their P0/P1 scope, including space, nearby and direct text chat with space history. The web client covers accounts, spaces, the live world, chat, a layout editor and the admin catalogue. Proximity audio and video are not built. See the [product requirements](apps/docs/PRD.md) and [roadmap](apps/docs/06-roadmap.md).
 
 ## Run it
 
@@ -16,6 +16,7 @@ docker compose run --rm seed
 Open `http://localhost:8000`. Caddy serves the web app, the API under `/api` and realtime at `/ws` on that one origin, as in production. The seed command creates `demo-admin` and `demo-user` with your `SEED_PASSWORD`. All ports bind to loopback, and the credentials in `compose.yaml` are for local development only.
 
 - [Backend runbook](backend/README.md): API behavior, realtime protocol and tests.
+- [Web client guide](apps/web/README.md): code layout, tests and sprite format.
 - [Infrastructure runbook](infra/README.md): live reload, monitoring, deployment and backups.
 
 - [OpenAPI 3.1 contract](backend/api/openapi.yaml)
@@ -25,9 +26,9 @@ Open `http://localhost:8000`. Caddy serves the web app, the API under `/api` and
 ## Repository
 
 - `backend/`: Go HTTP API and WebSocket service, generated SQL, migrations and admin CLI.
-- `apps/web/`: Next.js client starter and generated API declarations.
+- `apps/web/`: Next.js and Phaser client.
 - `apps/docs/`: product requirements and documentation app starter.
 - `infra/`: Caddy, monitoring, production Compose file and scripts.
 - `packages/`: shared UI, ESLint and TypeScript configuration.
 
-Frontend tooling requires Node 24+ and pnpm 11.25.0. Install with `pnpm install`; run the client starter with `pnpm --filter web dev`. The existing workspace scripts remain available in `package.json`.
+Frontend tooling requires Node 24+ and pnpm 11.25.0. Install with `pnpm install`; see the [web client guide](apps/web/README.md). The existing workspace scripts remain available in `package.json`.

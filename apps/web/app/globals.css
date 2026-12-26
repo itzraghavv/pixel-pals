@@ -1,50 +1,80 @@
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@import "tailwindcss";
+@import "@fontsource-variable/pixelify-sans/wght.css";
+@import "@fontsource-variable/atkinson-hyperlegible-next/wght.css";
+
+@theme {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-ink: #1d2b3a;
+  --color-slate: #4a5b6e;
+  --color-grass: #a5d68b;
+  --color-grass-dark: #9ccf84;
+  --color-floor: #f3e7d0;
+  --color-butter: #ffcf56;
+  --color-coral: #f4776b;
+  --color-danger: #a82a2a;
+  --color-pond: #bfe3ec;
+  --font-display: "Pixelify Sans Variable", monospace;
+  --font-sans: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  body {
+    /* The page is the same grass the pals walk on. */
+    --tile: 32px;
+    background: conic-gradient(
+        var(--color-grass) 25%,
+        var(--color-grass-dark) 0 50%,
+        var(--color-grass) 0 75%,
+        var(--color-grass-dark) 0
+      )
+      0 0 / calc(var(--tile) * 2) calc(var(--tile) * 2);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    min-height: 100dvh;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    line-height: 1.1;
+    text-wrap: balance;
+  }
+  button:not(:disabled),
+  summary,
+  select {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-ink);
+    outline-offset: 4px;
+  }
+  dialog {
+    margin: auto;
+  }
+  dialog::backdrop {
+    background: rgb(29 43 58 / 0.55);
+  }
+  img {
+    image-rendering: pixelated;
   }
 }
 
-html,
-body {
-  max-width: 100vw;
-  overflow-x: hidden;
+/* A 3px outline with its corner pixels missing, like the sprites. */
+@utility pixel-edge {
+  box-shadow:
+    0 -3px var(--color-ink),
+    0 3px var(--color-ink),
+    -3px 0 var(--color-ink),
+    3px 0 var(--color-ink);
 }
 
-body {
-  color: var(--foreground);
-  background: var(--background);
-}
-
-* {
-  box-sizing: border-box;
-  padding: 0;
-  margin: 0;
-}
-
-a {
-  color: inherit;
-  text-decoration: none;
-}
-
-.imgDark {
-  display: none;
-}
-
-@media (prefers-color-scheme: dark) {
-  html {
-    color-scheme: dark;
-  }
-
-  .imgLight {
-    display: none;
-  }
-  .imgDark {
-    display: unset;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
   }
 }

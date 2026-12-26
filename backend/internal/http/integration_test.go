@@ -202,6 +202,23 @@ func TestAPIContract(t *testing.T) {
 	request("POST", accept, "", stranger, 200)
 	request("POST", accept, "", stranger, 200)
 	request("GET", path, "", stranger, 200)
+	shared, _ := request("GET", "/api/v1/space/shared", "", stranger, 200)
+	if list := shared["spaces"].([]any); len(list) != 1 || list[0].(map[string]any)["id"] != spaceID {
+		t.Fatal(shared)
+	}
+	if mine, _ := request("GET", "/api/v1/space/shared", "", owner, 200); len(mine["spaces"].([]any)) != 0 {
+		t.Fatal("owned space listed as shared", mine)
+	}
+	layout := fmt.Sprintf(`{"elements":[{"elementId":%q,"x":0,"y":0},{"elementId":%q,"x":8,"y":8}],"areas":[{"x":1,"y":1,"areaId":"quiet"}]}`, elementID, elementID)
+	request("PUT", path+"/layout", layout, stranger, 403)
+	request("PUT", path+"/layout", layout, owner, 200)
+	for _, bad := range []string{strings.Replace(layout, `"x":8`, `"x":9`, 1), strings.Replace(layout, elementID, "missing", 1), strings.Replace(layout, `"x":1,`, `"x":10,`, 1), `{"elements":[]}`} {
+		request("PUT", path+"/layout", bad, owner, 400)
+	}
+	saved, _ := request("GET", path, "", stranger, 200)
+	if len(saved["elements"].([]any)) != 2 || len(saved["areas"].([]any)) != 1 || saved["role"] != "member" {
+		t.Fatal("rejected layouts must not change the space", saved)
+	}
 	// Only the newest 200 messages survive, and pages walk back without gaps.
 	for i := range 205 {
 		if e := s.Service.Repo.CreateChatMessages(context.Background(), db.CreateChatMessagesParams{Ids: []string{fmt.Sprintf("m%03d", i)}, SpaceID: spaceID, UserIds: []string{ownerID}, Bodies: []string{"hello"}, CreatedAts: []pgtype.Timestamptz{{Time: time.Now(), Valid: true}}}); e != nil {
@@ -236,7 +253,7 @@ func TestAPIContract(t *testing.T) {
 	if e := pool.QueryRow(context.Background(), "SELECT count(*) FROM space_elements WHERE space_id=$1", spaceID).Scan(&count); e != nil || count != 0 {
 		t.Fatal("cascade failed", count, e)
 	}
-	if e := pool.QueryRow(context.Background(), "SELECT count(*) FROM space_events").Scan(&count); e != nil || count != 3 {
+	if e := pool.QueryRow(context.Background(), "SELECT count(*) FROM space_events").Scan(&count); e != nil || count != 4 {
 		t.Fatal("outbox missing", count, e)
 	}
 	// Exactly one concurrent refresh succeeds; the consumed credential cannot be replayed.

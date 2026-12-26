@@ -1,0 +1,307 @@
+import { createStore } from "zustand/vanilla";
+import type { ChatHistoryMessage, Space } from "../api/client";
+import { Emitter } from "../emitter";
+import {
+  Grid,
+  parseDimensions,
+  STEPS,
+  type Direction,
+  type Point,
+} from "./grid";
+import {
+  RealtimeClient,
+  type Channel,
+  type ChatMessage,
+  type ConnectionStatus,
+  type EndReason,
+  type Presence,
+  type ServerMessage,
+} from "./realtime";
+
+/** About six tiles per second, well under the server's limit of 20. */
+export const STEP_MS = 160;
+/** Matches the server's default PROXIMITY_RADIUS; used only to draw the ring. */
+export const NEARBY_RADIUS = 3;
+
+export type Player = Presence & { dir: Direction };
+export type RoomState = {
+  status: ConnectionStatus;
+  endReason: EndReason | null;
+  selfId: string | null;
+  players: Record<string, Player>;
+  nearby: string[];
+  messages: ChatMessage[];
+  unread: number;
+  chatVisible: boolean;
+  notice: string | null;
+};
+
+export type WorldEvents = {
+  /** Everyone was replaced, after joining or rejoining. */
+  reset: void;
+  joined: Player;
+  moved: { player: Player; snap: boolean };
+  left: string;
+  layout: Space;
+  "focus-user": string;
+};
+
+type Options = {
+  url: string;
+  space: Space;
+  getToken: (renew?: boolean) => Promise<string | null>;
+  loadHistory: () => Promise<ChatHistoryMessage[]>;
+  onLayoutChanged: () => void;
+};
+
+/** One visit to a space: connection, prediction and room state, without any rendering. */
+export class WorldSession {
+  readonly events = new Emitter<WorldEvents>();
+  readonly store = createStore<RoomState>(() => ({
+    status: "connecting",
+    endReason: null,
+    selfId: null,
+    players: {},
+    nearby: [],
+    messages: [],
+    unread: 0,
+    chatVisible: false,
+    notice: null,
+  }));
+  space: Space;
+
+  private grid: Grid;
+  private readonly client: RealtimeClient;
+  private readonly held: Direction[] = [];
+  private tapped: Direction | null = null;
+  private walk: Direction[] = [];
+  private timer: ReturnType<typeof setTimeout> | undefined;
+
+  constructor(private readonly options: Options) {
+    this.space = options.space;
+    this.grid = gridOf(options.space);
+    this.client = new RealtimeClient({
+      url: options.url,
+      spaceId: options.space.id,
+      getToken: options.getToken,
+      onMessage: (message) => this.receive(message),
+      onStatus: (status, reason) => {
+        if (status !== "connected") this.halt();
+        this.store.setState({ status, endReason: reason ?? null });
+      },
+    });
+  }
+
+  start = () => this.client.start();
+
+  stop(): void {
+    this.halt();
+    this.client.stop();
+  }
+
+  setSpace(space: Space): void {
+    if (space === this.space) return;
+    this.space = space;
+    this.grid = gridOf(space);
+    this.walk = [];
+    this.events.emit("layout", space);
+  }
+
+  press(direction: Direction): void {
+    if (!this.connected()) return;
+    this.walk = [];
+    if (!this.held.includes(direction)) this.held.push(direction);
+    this.tapped = direction;
+    if (!this.timer) this.tick();
+  }
+
+  release(direction: Direction): void {
+    const index = this.held.indexOf(direction);
+    if (index >= 0) this.held.splice(index, 1);
+  }
+
+  /** Forget held keys, for example when the window loses focus. */
+  halt(): void {
+    this.held.length = 0;
+    this.tapped = null;
+    this.walk = [];
+    clearTimeout(this.timer);
+    this.timer = undefined;
+  }
+
+  walkTo(target: Point): void {
+    const self = this.self();
+    if (!self || !this.connected()) return;
+    this.walk = this.grid.path(self, target);
+    if (!this.timer) this.tick();
+  }
+
+  say(text: string, channel: Channel, to?: string): boolean {
+    this.store.setState({ notice: null });
+    return this.client.send({ type: "chat", payload: { text, channel, to } });
+  }
+
+  setChatVisible(chatVisible: boolean): void {
+    this.store.setState((state) => ({
+      chatVisible,
+      unread: chatVisible ? 0 : state.unread,
+    }));
+  }
+
+  locate = (userId: string) => this.events.emit("focus-user", userId);
+
+  private connected = () => this.store.getState().status === "connected";
+
+  private self(): Player | undefined {
+    const { players, selfId } = this.store.getState();
+    return selfId ? players[selfId] : undefined;
+  }
+
+  private tick(): void {
+    const direction = this.tapped ?? this.held.at(-1) ?? this.walk.shift();
+    this.tapped = null;
+    if (!direction) {
+      this.timer = undefined;
+      return;
+    }
+    this.step(direction);
+    this.timer = setTimeout(() => this.tick(), STEP_MS);
+  }
+
+  /** Moves locally at once. The server only answers when it disagrees. */
+  private step(dir: Direction): void {
+    const self = this.self();
+    if (!self || !this.connected()) return;
+    const target = { x: self.x + STEPS[dir].x, y: self.y + STEPS[dir].y };
+    const free = this.grid.free(target);
+    if (!free) this.walk = [];
+    if (free && !this.client.send({ type: "move", payload: target })) return;
+    this.place({ ...self, ...(free ? target : {}), dir }, false);
+  }
+
+  private place(player: Player, snap: boolean): void {
+    this.store.setState((state) => ({
+      players: { ...state.players, [player.userId]: player },
+    }));
+    this.events.emit("moved", { player, snap });
+  }
+
+  private receive(message: ServerMessage): void {
+    const state = this.store.getState();
+    switch (message.type) {
+      case "space-joined": {
+        const { self, users } = message.payload;
+        this.halt();
+        // The layout may have changed while this tab was away.
+        if (state.selfId) this.options.onLayoutChanged();
+        const players: Record<string, Player> = {};
+        for (const user of [self, ...users])
+          players[user.userId] = facing(user);
+        this.store.setState({
+          selfId: self.userId,
+          players,
+          nearby: [],
+          notice: null,
+        });
+        this.events.emit("reset", undefined);
+        void this.loadHistory();
+        break;
+      }
+      case "user-joined": {
+        const player = facing(message.payload);
+        this.store.setState({
+          players: { ...state.players, [player.userId]: player },
+        });
+        this.events.emit("joined", player);
+        break;
+      }
+      case "movement": {
+        const { userId, x, y, dir } = message.payload;
+        const player = state.players[userId];
+        if (player)
+          this.place({ ...player, x, y, dir: dir || player.dir }, false);
+        break;
+      }
+      case "movement-rejected": {
+        const self = this.self();
+        this.walk = [];
+        if (self) this.place({ ...self, ...message.payload }, true);
+        break;
+      }
+      case "user-left": {
+        const players = { ...state.players };
+        delete players[message.payload.userId];
+        this.store.setState({ players });
+        this.events.emit("left", message.payload.userId);
+        break;
+      }
+      case "proximity":
+        this.store.setState({ nearby: message.payload.peers });
+        break;
+      case "chat":
+        this.addMessages([message.payload]);
+        if (!state.chatVisible && message.payload.userId !== state.selfId) {
+          this.store.setState({ unread: state.unread + 1 });
+        }
+        break;
+      case "space-updated":
+        this.options.onLayoutChanged();
+        break;
+      case "error":
+        // Fatal errors also close the socket, which reports them through the status.
+        if (message.payload.code === "recipient-unavailable") {
+          this.store.setState({
+            notice:
+              "That person has left the space, so the message was not sent.",
+          });
+        }
+        break;
+    }
+  }
+
+  private async loadHistory(): Promise<void> {
+    try {
+      const history = await this.options.loadHistory();
+      this.addMessages(
+        history.map((message) => ({ ...message, channel: "space" as const })),
+      );
+    } catch {
+      this.store.setState({ notice: "Earlier messages could not be loaded." });
+    }
+  }
+
+  private addMessages(incoming: ChatMessage[]): void {
+    this.store.setState((state) => ({
+      messages: mergeMessages(state.messages, incoming),
+    }));
+  }
+}
+
+/** Message IDs sort by send time, and a message can arrive both live and from history. */
+export function mergeMessages(
+  current: ChatMessage[],
+  incoming: ChatMessage[],
+): ChatMessage[] {
+  const byId = new Map(
+    [...current, ...incoming].map((message) => [message.id, message]),
+  );
+  return [...byId.values()].sort((a, b) => (a.id < b.id ? -1 : 1)).slice(-500);
+}
+
+const facing = (user: Presence): Player => ({
+  ...user,
+  dir: user.dir || "down",
+});
+
+function gridOf(space: Space): Grid {
+  const { width, height } = parseDimensions(space.dimensions);
+  const solid = space.elements
+    .filter(({ element }) => element.static)
+    .map(({ x, y, element }) => ({
+      x,
+      y,
+      width: element.width,
+      height: element.height,
+    }));
+  return new Grid(width, height, solid);
+}
