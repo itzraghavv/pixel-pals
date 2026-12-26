@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { api, type Space } from "@/lib/api/client";
 import { getToken } from "@/lib/session";
@@ -10,7 +10,9 @@ import type { ConnectionStatus, EndReason } from "@/lib/world/realtime";
 import { WorldSession } from "@/lib/world/session";
 import type { WorldScene } from "@/lib/scenes/world-scene";
 import { ChatPanel } from "./chat-panel";
+import { EmoteBar } from "./emote-bar";
 import { FocusPanel } from "./focus-panel";
+import { Minimap } from "./minimap";
 import { GamesPanel } from "./games-panel";
 import { PeoplePanel } from "./people-panel";
 import { Button, ButtonLink } from "./ui";
@@ -47,6 +49,7 @@ export function World({ space, reload }: { space: Space; reload: () => void }) {
   );
 
   useEffect(() => session.setSpace(space), [session, space]);
+  const view = useCallback(() => scene.current?.view() ?? null, []);
 
   useEffect(() => {
     session.start();
@@ -148,6 +151,8 @@ export function World({ space, reload }: { space: Space; reload: () => void }) {
             +
           </Button>
         </div>
+        <EmoteBar session={session} />
+        <Minimap session={session} view={view} />
         {status === "closed" && endReason && (
           <Ended reason={endReason} onRejoin={() => session.start()} />
         )}

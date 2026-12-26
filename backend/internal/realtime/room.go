@@ -102,6 +102,8 @@ type room struct {
 	replay          roomReplay
 	games           roomGames
 	now             func() time.Time
+	// host greets newcomers; hostBusy allows one AI host answer at a time.
+	host, hostBusy bool
 }
 
 func newRoom(compat bool) *room {
@@ -224,6 +226,9 @@ func (r *room) join(c *client) error {
 	}
 	if r.hasGames() {
 		r.send(c, r.gamesMessage())
+	}
+	if r.host {
+		r.hostTell(c, "Hi "+c.Username+"! "+hostWelcome)
 	}
 	return nil
 }
