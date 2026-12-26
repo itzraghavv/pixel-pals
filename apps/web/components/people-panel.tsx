@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useStore } from "zustand";
+import { emoteName } from "@/lib/world/emotes";
 import { phaseAt } from "@/lib/world/focus";
 import {
   CARE_REACH,
@@ -17,7 +18,7 @@ export function PeoplePanel({
   session: WorldSession;
   onMessage: (userId: string) => void;
 }) {
-  const { players, selfId, nearby, focus } = useStore(session.store);
+  const { players, selfId, nearby, focus, emotes } = useStore(session.store);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!focus) return;
@@ -59,6 +60,14 @@ export function PeoplePanel({
                   {person.username}
                   {isSelf && " (you)"}
                 </span>
+                {emotes[person.userId] && (
+                  <span
+                    role="img"
+                    aria-label={emoteName(emotes[person.userId]!.emoji)}
+                  >
+                    {emotes[person.userId]!.emoji}
+                  </span>
+                )}
                 {nearby.includes(person.userId) && (
                   <span className="bg-butter px-2 text-sm">Nearby</span>
                 )}

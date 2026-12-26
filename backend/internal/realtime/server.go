@@ -218,6 +218,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	conn.SetPongHandler(func(string) error { return conn.SetReadDeadline(time.Now().Add(pongTimeout)) })
 	_ = conn.SetReadDeadline(time.Now().Add(pongTimeout))
 	moves, chats, actions := newBucket(20, 20), newBucket(5, 10), newBucket(5, 10)
+	reactions := newBucket(2, 4)
 	for {
 		msg, ok, err := s.readMessage(conn)
 		if err != nil {
@@ -254,6 +255,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 			var request palRequest
 			if json.Unmarshal(msg.Payload, &request) == nil && request.valid() && actions.allow(time.Now()) {
 				s.care(r, c, request)
+			}
+		case "emote":
+			var request emoteRequest
+			if json.Unmarshal(msg.Payload, &request) == nil && request.valid() && reactions.allow(time.Now()) {
+				r.call(s.ctx, func() { r.emote(c, request) })
 			}
 		case "ping":
 			var ping struct {

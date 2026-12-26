@@ -10,6 +10,7 @@ import type { ConnectionStatus, EndReason } from "@/lib/world/realtime";
 import { WorldSession } from "@/lib/world/session";
 import type { WorldScene } from "@/lib/scenes/world-scene";
 import { ChatPanel } from "./chat-panel";
+import { EmoteBar } from "./emote-bar";
 import { FocusPanel } from "./focus-panel";
 import { PeoplePanel } from "./people-panel";
 import { Button, ButtonLink } from "./ui";
@@ -147,6 +148,7 @@ export function World({ space, reload }: { space: Space; reload: () => void }) {
             +
           </Button>
         </div>
+        <EmoteBar session={session} />
         {status === "closed" && endReason && (
           <Ended reason={endReason} onRejoin={() => session.start()} />
         )}
