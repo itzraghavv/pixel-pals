@@ -440,7 +440,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** @description Owner only. Replaces every placement and private area atomically and enqueues one space.updated. Placement IDs change. */
+        /** @description Owner only. Replaces every placement and private area atomically and enqueues one space.updated. Placement IDs change. With a version that is no longer current, nothing is saved and the answer is 409 LAYOUT_CHANGED. */
         put: operations["saveLayout"];
         post?: never;
         delete?: never;
@@ -710,11 +710,17 @@ export interface components {
             role: "owner" | "member";
             areas: components["schemas"]["AreaTile"][];
             replayEnabled: boolean;
+            /** @description Changes whenever an element or area does. Send it back when saving. */
+            layoutVersion: string;
         };
         AreaTile: {
             x: number;
             y: number;
             areaId: string;
+        };
+        LayoutSaved: {
+            message: string;
+            version: string;
         };
         LayoutInput: {
             elements: {
@@ -723,6 +729,8 @@ export interface components {
                 y: number;
             }[];
             areas: components["schemas"]["AreaTile"][];
+            /** @description The layoutVersion these changes were made to. */
+            version?: string;
         };
         AddPlacement: {
             spaceId: string;
@@ -1715,7 +1723,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Message"];
+                    "application/json": components["schemas"]["LayoutSaved"];
                 };
             };
             /** @description Structured error; authorization: missing token 403, invalid token 401, non-admin 403. Compatibility errors are documented per operation. */
