@@ -69,7 +69,7 @@
 |----|-----|-------------|
 | FE-DASH-01 | P0 | Grid of my spaces with thumbnail, name, dimensions; "Enter", "Edit", "Delete" (confirm dialog). |
 | FE-DASH-02 | P0 | "New space" dialog: choose map template or blank (width/height inputs), name. |
-| FE-DASH-03 | P1 | Copy invite link; list spaces I was invited to. |
+| FE-DASH-03 | P1 | Copy invite link, from the dashboard or from inside the space (owner only); list spaces I was invited to. |
 | FE-DASH-04 | P0 | Empty, loading and error states for every list. |
 
 ### 5.3 World (space view)

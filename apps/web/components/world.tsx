@@ -12,6 +12,7 @@ import type { WorldScene } from "@/lib/scenes/world-scene";
 import { CallDock } from "./call-dock";
 import { ChatPanel } from "./chat-panel";
 import { EmoteBar } from "./emote-bar";
+import { InviteDialog } from "./invite-dialog";
 import { Minimap } from "./minimap";
 import { PeoplePanel } from "./people-panel";
 import { Button, ButtonLink } from "./ui";
@@ -36,6 +37,7 @@ function socketUrl(): string {
 export function World({ space, reload }: { space: Space; reload: () => void }) {
   const stage = useRef<HTMLDivElement>(null);
   const scene = useRef<WorldScene | null>(null);
+  const [inviting, setInviting] = useState(false);
   const [session] = useState(
     () =>
       new WorldSession({
@@ -125,12 +127,21 @@ export function World({ space, reload }: { space: Space; reload: () => void }) {
         </Link>
         <h1 className="mr-auto text-2xl wrap-anywhere">{space.name}</h1>
         {space.role === "owner" && (
-          <Link
-            href={`/space/${space.id}/edit`}
-            className="underline underline-offset-4"
-          >
-            Edit space
-          </Link>
+          <>
+            <button
+              type="button"
+              className="underline underline-offset-4"
+              onClick={() => setInviting(true)}
+            >
+              Invite
+            </button>
+            <Link
+              href={`/space/${space.id}/edit`}
+              className="underline underline-offset-4"
+            >
+              Edit space
+            </Link>
+          </>
         )}
         <StatusPill status={status} />
       </header>
@@ -163,6 +174,11 @@ export function World({ space, reload }: { space: Space; reload: () => void }) {
         )}
       </main>
       <SidePanel session={session} />
+      <InviteDialog
+        space={space}
+        open={inviting}
+        onClose={() => setInviting(false)}
+      />
     </div>
   );
 }
