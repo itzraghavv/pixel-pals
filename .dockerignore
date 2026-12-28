@@ -3,6 +3,6 @@
 **/.next
 **/.turbo
 **/.env*
-backend
+apps/backend
 infra
 apps/docs

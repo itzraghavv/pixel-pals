@@ -2,3 +2,6 @@
 coverage*
 *.exe
 tmp/
+bin/
+node_modules/
+.turbo/

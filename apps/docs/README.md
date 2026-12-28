@@ -19,14 +19,14 @@ flowchart LR
   R --> D
 ```
 
-| Part                       | Does                                                                                  | Code                                        |
-| -------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------- |
-| Web client                 | Pages and controls in Next.js, the world in Phaser                                    | [apps/web](../web/README.md)                |
-| API                        | Accounts, avatars, spaces, invites, the layout editor's saves and chat history        | [backend](../../backend/README.md)          |
-| Realtime                   | Who is in a space, movement, chat, focus timers, games, pals and desks                | [backend](../../backend/README.md#realtime) |
-| PostgreSQL                 | Everything that must last                                                             | `backend/migrations`                        |
-| Redis                      | Messages from the API to realtime, sign-in limits, focus timers and replay recordings |                                             |
-| Caddy, LiveKit, monitoring | Routing, voice and video, dashboards                                                  | [infra](../../infra/README.md)              |
+| Part                       | Does                                                                                  | Code                                     |
+| -------------------------- | ------------------------------------------------------------------------------------- | ---------------------------------------- |
+| Web client                 | Pages and controls in Next.js, the world in Phaser                                    | [apps/web](../web/README.md)             |
+| API                        | Accounts, avatars, spaces, invites, the layout editor's saves and chat history        | [backend](../backend/README.md)          |
+| Realtime                   | Who is in a space, movement, chat, focus timers, games, pals and desks                | [backend](../backend/README.md#realtime) |
+| PostgreSQL                 | Everything that must last                                                             | `apps/backend/migrations`                |
+| Redis                      | Messages from the API to realtime, sign-in limits, focus timers and replay recordings |                                          |
+| Caddy, LiveKit, monitoring | Routing, voice and video, dashboards                                                  | [infra](../../infra/README.md)           |
 
 The API keeps no state of its own. Realtime holds each open space in memory as one _room_, and a single goroutine handles everything that happens in it, one thing at a time.
 
@@ -45,8 +45,8 @@ The API keeps no state of its own. Realtime holds each open space in memory as o
 ## Making a change
 
 1. Start everything as described in the [README](../../README.md), or use `make dev` for [live reload](../../infra/README.md#local).
-2. To change the API, edit `backend/api/openapi.yaml`. To change the database, add a migration in `backend/migrations` and edit the SQL in `backend/queries`. Then run `make generate`. Never edit generated code by hand.
-3. Run the [backend checks](../../backend/README.md#checks-and-observability) and the [web tests](../web/README.md#test). GitHub Actions run only when started by hand.
+2. To change the API, edit `apps/backend/api/openapi.yaml`. To change the database, add a migration in `apps/backend/migrations` and edit the SQL in `apps/backend/queries`. Then run `make generate`. Never edit generated code by hand.
+3. Run the [backend checks](../backend/README.md#checks-and-observability) and the [web tests](../web/README.md#test). GitHub Actions run only when started by hand.
 4. Open a pull request against `main`. To release, follow the [deployment steps](../../infra/README.md#production).
 
 ## Why it is built this way

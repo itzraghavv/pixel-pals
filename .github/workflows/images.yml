@@ -11,9 +11,9 @@ jobs:
     strategy:
       matrix:
         include:
-          - { name: api, context: backend, file: backend/Dockerfile, target: api }
-          - { name: realtime, context: backend, file: backend/Dockerfile, target: realtime }
-          - { name: cli, context: backend, file: backend/Dockerfile, target: cli }
+          - { name: api, context: apps/backend, file: apps/backend/Dockerfile, target: api }
+          - { name: realtime, context: apps/backend, file: apps/backend/Dockerfile, target: realtime }
+          - { name: cli, context: apps/backend, file: apps/backend/Dockerfile, target: cli }
           - { name: web, context: ., file: apps/web/Dockerfile, target: '' }
     env:
       IMAGE: ghcr.io/${{ github.repository }}-${{ matrix.name }}:${{ github.sha }}

@@ -11,12 +11,12 @@ $env:JWT_SECRET = [Convert]::ToBase64String([Security.Cryptography.RandomNumberG
 docker compose up --build -d
 ```
 
-This starts PostgreSQL 16, Redis 7, SeaweedFS (S3-compatible storage), the bucket initializer, migrations, the API on `http://localhost:8080`, the realtime service on `ws://localhost:8081/ws`, the web app, and Caddy on `http://localhost:8000` in front of them. Ports bind to loopback. The Compose credentials are for local development. See the [infrastructure runbook](../infra/README.md) for live reload, monitoring and deployment.
+This starts PostgreSQL 16, Redis 7, SeaweedFS (S3-compatible storage), the bucket initializer, migrations, the API on `http://localhost:8080`, the realtime service on `ws://localhost:8081/ws`, the web app, and Caddy on `http://localhost:8000` in front of them. Ports bind to loopback. The Compose credentials are for local development. See the [infrastructure runbook](../../infra/README.md) for live reload, monitoring and deployment.
 
 To run the API directly instead, start dependencies with `docker compose up -d postgres redis storage storage-init`, set variables from [.env.example](.env.example), then:
 
 ```powershell
-cd backend
+cd apps/backend
 $env:DATABASE_URL = 'postgres://pals:pals@localhost:5432/pals?sslmode=disable'
 $env:REDIS_URL = 'redis://localhost:6379'
 $env:APP_ENV = 'development'
@@ -36,7 +36,7 @@ Seed creates `demo-admin`, `demo-user` and the catalogue in [seed.json](cmd/pals
 The complete OpenAPI 3.1 contract is [api/openapi.yaml](api/openapi.yaml). It documents all request and response shapes. Regenerate frontend declarations from the root with:
 
 ```sh
-pnpm dlx openapi-typescript@7.6.1 backend/api/openapi.yaml -o apps/web/lib/api/schema.d.ts
+pnpm dlx openapi-typescript@7.6.1 apps/backend/api/openapi.yaml -o apps/web/lib/api/schema.d.ts
 ```
 
 Errors have one shape, `{"error": {"code", "message"}}`. An unknown map returns 400 when creating a space, and an unknown space returns 404. Invalid/missing access credentials return 401/403 respectively. Bounds validate the full element footprint, including exclusive right and bottom edges. Space reads require owner/member access.
@@ -53,7 +53,7 @@ Presigned S3 PUT URLs expire after five minutes and bind both exact size (at mos
 
 ## Realtime
 
-With the API and dependencies running, start the WebSocket service directly with `go run ./cmd/realtime` from `backend/`. It uses the same `DATABASE_URL`, `REDIS_URL`, `JWT_SECRET`, and `CORS_ORIGINS` as the API. `REALTIME_PORT` defaults to 8081, and `PROXIMITY_RADIUS` defaults to 3.
+With the API and dependencies running, start the WebSocket service directly with `go run ./cmd/realtime` from `apps/backend/`. It uses the same `DATABASE_URL`, `REDIS_URL`, `JWT_SECRET`, and `CORS_ORIGINS` as the API. `REALTIME_PORT` defaults to 8081, and `PROXIMITY_RADIUS` defaults to 3.
 
 1. Sign in through the API and create or accept an invite to a space.
 2. Open `ws://localhost:8081/ws?spaceId=<id>`. Send the API access token in the first message within five seconds.
@@ -62,7 +62,7 @@ With the API and dependencies running, start the WebSocket service directly with
    ```
 3. Read your initial position from `space-joined.payload.self`. Send `{"type":"move","payload":{"x":1,"y":0}}` with coordinates one tile from your current position. Other clients get `movement`. Use `movement-rejected` to restore the server position. Browser WebSocket clients automatically answer the transport heartbeat.
 
-People may share a tile. A second socket for the same user and space replaces the first with close code 4009. Layout updates trigger `space-updated`, and the room relocates players whose tiles became blocked. Voice and video run through LiveKit and are [optional](../infra/README.md#voice-and-video).
+People may share a tile. A second socket for the same user and space replaces the first with close code 4009. Layout updates trigger `space-updated`, and the room relocates players whose tiles became blocked. Voice and video run through LiveKit and are [optional](../../infra/README.md#voice-and-video).
 
 ### Chat
 
@@ -91,7 +91,7 @@ COMMIT;
 
 ### Routing multiple nodes
 
-One node is the default; see [how to add a second](../infra/README.md#a-second-realtime-node). The [Caddyfile](../infra/caddy/Caddyfile) implements the routing for local and production stacks. Use a stable upstream pool and hash `spaceId` from the WebSocket URL. Realtime validates the query value against the join payload. Keep one authoritative room per space by draining or reconnecting affected sockets when changing the upstream pool. Redis carries layout invalidations between nodes. [Caddy load-balancing documentation](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#load-balancing)
+One node is the default; see [how to add a second](../../infra/README.md#a-second-realtime-node). The [Caddyfile](../../infra/caddy/Caddyfile) implements the routing for local and production stacks. Use a stable upstream pool and hash `spaceId` from the WebSocket URL. Realtime validates the query value against the join payload. Keep one authoritative room per space by draining or reconnecting affected sockets when changing the upstream pool. Redis carries layout invalidations between nodes. [Caddy load-balancing documentation](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#load-balancing)
 
 ### Mini-games
 
@@ -105,14 +105,14 @@ Realtime `/metrics` exposes active connections, active room actors, message coun
 
 ### Load checks
 
-Run from `backend/` with `go test -tags load -count=1 -run TestRealtimeLoad -v ./internal/realtime`. The suite runs 50 bots in a single room, then 1,000 bots across 20 rooms and two realtime instances behind a test proxy that routes by space. Each bot moves four times per second for five seconds. The suite checks delivery to every peer and measures send-to-receive latency at one observer per room. Run the single-room case with two vCPUs to check the target of under 50 ms p95. The two instances run in one test process with a fixture repository and local sockets.
+Run from `apps/backend/` with `go test -tags load -count=1 -run TestRealtimeLoad -v ./internal/realtime`. The suite runs 50 bots in a single room, then 1,000 bots across 20 rooms and two realtime instances behind a test proxy that routes by space. Each bot moves four times per second for five seconds. The suite checks delivery to every peer and measures send-to-receive latency at one observer per room. Run the single-room case with two vCPUs to check the target of under 50 ms p95. The two instances run in one test process with a fixture repository and local sockets.
 
 In the local Docker run, 50 bots delivered all 49,000 peer broadcasts at **1.1 ms p95** with a two-vCPU limit. The 1,000-bot run delivered all 980,000 peer broadcasts at **471 ms p95** on the shared eight-vCPU Docker VM.
 
 ## Checks and observability
 
 ```powershell
-cd backend
+cd apps/backend
 go test ./...
 go vet ./...
 go test -race ./...

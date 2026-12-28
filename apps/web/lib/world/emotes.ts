@@ -1,4 +1,4 @@
-/** The server accepts exactly these (backend/internal/realtime/emote.go). Keys 1–6 send them. */
+/** The server accepts exactly these (apps/backend/internal/realtime/emote.go). Keys 1–6 send them. */
 export const EMOTES = [
   { emoji: "👋", name: "Wave" },
   { emoji: "👍", name: "Thumbs up" },
