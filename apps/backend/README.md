@@ -1,6 +1,6 @@
 # Pixel Pals Backend
 
-Go implementation of [Backend API PRD](../docs/01-backend-api-prd.md), guided by the [product overview](../docs/00-product-overview.md). The API owns persistent accounts, catalogue and spaces. The [realtime service](../docs/02-realtime-prd.md) owns active rooms, movement, presence, proximity and text chat.
+The Go services behind Pixel Pals. The API owns persistent accounts, catalogue and spaces. The [realtime service](#realtime) owns active rooms, movement, presence, proximity and text chat.
 
 ## Run locally
 
@@ -62,7 +62,7 @@ With the API and dependencies running, start the WebSocket service directly with
    ```
 3. Read your initial position from `space-joined.payload.self`. Send `{"type":"move","payload":{"x":1,"y":0}}` with coordinates one tile from your current position. Other clients get `movement`. Use `movement-rejected` to restore the server position. Browser WebSocket clients automatically answer the transport heartbeat.
 
-People may share a tile. A second socket for the same user and space replaces the first with close code 4009. Layout updates trigger `space-updated`, and the room relocates players whose tiles became blocked. A/V is tracked in PRD 04.
+People may share a tile. A second socket for the same user and space replaces the first with close code 4009. Layout updates trigger `space-updated`, and the room relocates players whose tiles became blocked. Voice and video run through LiveKit and are [optional](../../infra/README.md#voice-and-video).
 
 ### Chat
 
@@ -95,17 +95,17 @@ One node is the default; see [how to add a second](../../infra/README.md#a-secon
 
 ### Mini-games
 
-Send `{"type":"game","payload":{"action":"place","game":"tictactoe"}}` to set up a table where you stand. Every change comes back to the room as `games`. Actions and rules are in [PRD 13](../docs/13-mini-games-prd.md). Games live in the room's memory only.
+Send `{"type":"game","payload":{"action":"place","game":"tictactoe"}}` to set up a table where you stand. Every change comes back to the room as `games`. `game` is `tictactoe` or `quiz`; the other actions take the table's `id`: `sit`, `leave`, `start` (a quiz or a rematch), `remove` (its owner or the space owner), `mark` with a `cell` from 0 to 8, and `answer` with a `choice` from 0 to 3. Tag has no table: send `"game":"tag"` with `sit`, `leave` or `start`. Some requests that break a rule, such as setting up a table in a private area, return a non-fatal `error` with code `game-refused` and the reason. Games live in the room's memory only.
 
 ### Focus rooms, pals, replay and desks
 
-Focus rooms ([PRD 08](../docs/08-focus-rooms-prd.md)) keep the shared timer and weekly leaderboard in Redis and daily totals in PostgreSQL. Pet companions ([PRD 09](../docs/09-pals-prd.md)) live in the `pals` table, with care and chat cooldowns in Redis. Opt-in space replay ([PRD 10](../docs/10-space-replay-prd.md)) is a Redis stream per space, kept for 24 hours. Pair-coding desks ([PRD 14](../docs/14-pair-coding-desks-prd.md)) keep their shared documents in the `desks` table. Focus, pal, replay and desk writes that could not be saved are counted in `realtime_background_writes_lost_total`, which raises the `BackgroundWritesLost` alert.
+Focus rooms keep the shared timer and weekly leaderboard in Redis and daily totals in PostgreSQL. Pet companions live in the `pals` table, with care and chat cooldowns in Redis. Opt-in space replay is a Redis stream per space, kept for 24 hours. Pair-coding desks keep their shared documents in the `desks` table. Focus, pal, replay and desk writes that could not be saved are counted in `realtime_background_writes_lost_total`, which raises the `BackgroundWritesLost` alert.
 
 Realtime `/metrics` exposes active connections, active room actors, message counters by direction, and a histogram for encoding and queuing broadcasts. Keep it on private routing. A graceful restart sends `error` with code `server-restart` and closes sockets with 1012 so clients can reconnect.
 
 ### Load checks
 
-Run from `apps/backend/` with `go test -tags load -count=1 -run TestRealtimeLoad -v ./internal/realtime`. The suite runs 50 bots in a single room, then 1,000 bots across 20 rooms and two realtime instances behind a test proxy that routes by space. Each bot moves four times per second for five seconds. The suite checks delivery to every peer and measures send-to-receive latency at one observer per room. Run the single-room case with two vCPUs to check the PRD's p95 target. The two instances run in one test process with a fixture repository and local sockets.
+Run from `apps/backend/` with `go test -tags load -count=1 -run TestRealtimeLoad -v ./internal/realtime`. The suite runs 50 bots in a single room, then 1,000 bots across 20 rooms and two realtime instances behind a test proxy that routes by space. Each bot moves four times per second for five seconds. The suite checks delivery to every peer and measures send-to-receive latency at one observer per room. Run the single-room case with two vCPUs to check the target of under 50 ms p95. The two instances run in one test process with a fixture repository and local sockets.
 
 In the local Docker run, 50 bots delivered all 49,000 peer broadcasts at **1.1 ms p95** with a two-vCPU limit. The 1,000-bot run delivered all 980,000 peer broadcasts at **471 ms p95** on the shared eight-vCPU Docker VM.
 
@@ -128,4 +128,4 @@ go test -tags integration ./...
 
 `/healthz` reports process liveness; `/readyz` checks DB and Redis with a two-second deadline. `/metrics` exports HTTP requests/durations by route template, DB pool gauges, and Go runtime metrics. JSON request logs include request ID, authenticated user ID, status and latency; request bodies and credentials are not logged. Deploy metrics behind private routing. SIGTERM stops accepting requests and drains for at most 15 seconds.
 
-Implemented scope: API P0 and P1 requirements. P2 catalogue soft deletion is implemented; cursor pagination and client-generated thumbnails remain deferred. Deleting an avatar or element sets `deleted_at`: it leaves the catalogue and cannot be newly chosen, while people, maps and spaces already using it keep it. Realtime P0/P1 features are implemented. Emotes (PRD 12) are implemented. Reconnect position persistence and binary encoding are deferred. Production deployment and the remaining infrastructure milestones are tracked separately.
+Cursor pagination and client-generated thumbnails are not built. Deleting an avatar or element sets `deleted_at`: it leaves the catalogue and cannot be newly chosen, while people, maps and spaces already using it keep it. Realtime does not save positions across reconnects or use binary encoding.

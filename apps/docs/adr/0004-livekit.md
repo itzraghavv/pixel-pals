@@ -8,7 +8,7 @@ Proximity A/V needs an SFU beyond a handful of people.
 
 ## Decision
 
-Use LiveKit, self-hosted, as built in [PRD 15](../15-nearby-av-prd.md).
+Use LiveKit, self-hosted. See [how to turn it on](../../../infra/README.md#voice-and-video).
 
 ## Consequences
 
