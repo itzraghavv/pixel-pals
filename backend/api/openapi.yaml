@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Pixel Pals HTTP API
   version: 1.0.0
-  description: P0 and P1 backend API. P2 pagination and thumbnails are deferred.
+  description: Accounts, avatars, spaces, invites and the catalogue. Client-generated thumbnails are not built.
 servers:
 - url: http://localhost:8080
 paths:

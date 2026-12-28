@@ -9,7 +9,7 @@ import (
 )
 
 // Mini-games live only in the room: nothing is stored, and the server decides
-// every result. See apps/docs/13-mini-games-prd.md.
+// every result.
 const (
 	gameTicTacToe = "tictactoe"
 	gameQuiz      = "quiz"
