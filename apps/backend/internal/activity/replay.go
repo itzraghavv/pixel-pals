@@ -87,6 +87,13 @@ func (r Replay) Read(ctx context.Context, spaceID, after string, limit int64) ([
 	return events, nil
 }
 
+// Kept reports whether a space still has a recording. Each write restarts the stream's
+// expiry, so it is gone once its newest event is past the retention.
+func (r Replay) Kept(ctx context.Context, spaceID string) (bool, error) {
+	n, err := r.Client.Exists(ctx, replayKey(spaceID)).Result()
+	return n > 0, err
+}
+
 func (r Replay) Delete(ctx context.Context, spaceID string) error {
 	return r.Client.Del(ctx, replayKey(spaceID)).Err()
 }

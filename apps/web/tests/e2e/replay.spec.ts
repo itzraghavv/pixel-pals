@@ -49,10 +49,47 @@ test("an owner records a space and a member scrubs through it", async ({
 
   await ada.page.getByRole("button", { name: "Turn replay off" }).click();
   await expect(
+    ada.page.getByRole("button", { name: "Turn replay on" }),
+  ).toBeVisible();
+  await expect(ada.page.getByText("Recording for replay")).toBeHidden();
+  await ada.page
+    .getByRole("textbox", { name: "Message" })
+    .fill("off the record");
+  await ada.page.keyboard.press("Enter");
+  await ada.page.waitForTimeout(500);
+
+  // Switching off only stops recording: members can still find and watch it.
+  await bob.page.getByRole("link", { name: "Back to the space" }).click();
+  await bob.page.getByRole("link", { name: "Watch replay" }).click();
+  await expect(
+    bob.page.getByText("Replay is switched off for this space"),
+  ).toBeVisible();
+  await timeline.press("End");
+  const chat = bob.page.getByRole("region", { name: "Chat at this moment" });
+  await expect(chat).toContainText("on the record");
+  await expect(chat).not.toContainText("off the record");
+  await expect(
+    bob.page.getByRole("button", { name: "Delete recording" }),
+  ).toBeHidden();
+
+  await ada.page.getByRole("link", { name: "Watch replay" }).click();
+  await ada.page.getByRole("button", { name: "Delete recording" }).click();
+  await ada.page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Delete recording" })
+    .click();
+  await expect(
+    ada.page.getByText("Nothing is recorded from the last 24 hours."),
+  ).toBeVisible();
+  await ada.page.getByRole("link", { name: "Back to the space" }).click();
+  await expect(
+    ada.page.getByRole("button", { name: "Turn replay on" }),
+  ).toBeVisible();
+  await expect(
     ada.page.getByRole("link", { name: "Watch replay" }),
   ).toBeHidden();
   await bob.page.reload();
   await expect(
-    bob.page.getByText("Replay is switched off for this space."),
+    bob.page.getByText("Nothing is recorded from the last 24 hours."),
   ).toBeVisible();
 });

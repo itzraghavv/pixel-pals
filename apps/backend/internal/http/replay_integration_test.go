@@ -4,7 +4,10 @@ package httpapi
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -74,4 +77,72 @@ func TestReplayStreamAndSetting(t *testing.T) {
 	if gone, err := replay.Read(ctx, space, "", 10); err != nil || len(gone) != 0 {
 		t.Fatalf("after delete = %+v, %v", gone, err)
 	}
+}
+
+func TestReplayOutlivesSwitchingOff(t *testing.T) {
+	s := testServer()
+	s.Service.Repo = store.New(integrationPool(t))
+	replay := activity.Replay{Client: testRedis(t)}
+	s.Replay = replay
+	handler := s.Router()
+	request := func(method, path, body, token string, want int) map[string]any {
+		t.Helper()
+		r := httptest.NewRequest(method, path, strings.NewReader(body))
+		r.Header.Set("Content-Type", "application/json")
+		if token != "" {
+			r.Header.Set("Authorization", "Bearer "+token)
+		}
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		if w.Code != want {
+			t.Fatalf("%s %s want %d got %d: %s", method, path, want, w.Code, w.Body)
+		}
+		var out map[string]any
+		if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	signIn := func(name string) string {
+		body := fmt.Sprintf(`{"username":%q,"password":"password123"}`, name)
+		request("POST", "/api/v1/sign-up", body, "", 200)
+		return request("POST", "/api/v1/sign-in", body, "", 200)["token"].(string)
+	}
+	owner, member := signIn("rec-owner"), signIn("rec-member")
+	id := request("POST", "/api/v1/space", `{"name":"Studio","dimensions":"4x4"}`, owner, 200)["spaceId"].(string)
+	path := "/api/v1/space/" + id
+	ctx := context.Background()
+	t.Cleanup(func() { _ = replay.Delete(ctx, id) })
+	invite := request("POST", path+"/invites", "", owner, 200)["token"].(string)
+	request("POST", "/api/v1/invites/"+invite+"/accept", "", member, 200)
+
+	watch := func(enabled bool, count int) {
+		t.Helper()
+		got := request("GET", path+"/replay", "", member, 200)
+		if got["enabled"] != enabled || len(got["events"].([]any)) != count {
+			t.Fatalf("want enabled %v with %d events, got %v", enabled, count, got)
+		}
+		if kept := request("GET", path, "", member, 200)["replayKept"]; kept != (count > 0) {
+			t.Fatalf("replayKept = %v with %d events", kept, count)
+		}
+	}
+	request("PUT", path+"/replay", `{"enabled":true}`, owner, 200)
+	watch(true, 0)
+	if err := replay.Append(ctx, id, activity.ReplayEvent{Type: "chat", Text: "hi"}); err != nil {
+		t.Fatal(err)
+	}
+	request("PUT", path+"/replay", `{"enabled":false}`, owner, 200)
+	watch(false, 1)
+	// Nothing is written while replay is off, so the recording must expire by itself.
+	if left := replay.Client.TTL(ctx, "replay:"+id).Val(); left <= 0 || left > activity.ReplayRetention {
+		t.Fatalf("the recording expires in %v", left)
+	}
+	request("PUT", path+"/replay", `{"enabled":true}`, owner, 200)
+	watch(true, 1)
+
+	request("DELETE", path+"/replay", "", member, 403)
+	watch(true, 1)
+	request("DELETE", path+"/replay", "", owner, 200)
+	watch(true, 0)
+	request("DELETE", "/api/v1/space/missing/replay", "", owner, 404)
 }

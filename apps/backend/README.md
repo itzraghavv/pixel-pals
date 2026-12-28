@@ -99,7 +99,7 @@ Send `{"type":"game","payload":{"action":"place","game":"tictactoe"}}` to set up
 
 ### Focus rooms, pals, replay and desks
 
-Focus rooms keep the shared timer and weekly leaderboard in Redis and daily totals in PostgreSQL. Pet companions live in the `pals` table, with care and chat cooldowns in Redis. Opt-in space replay is a Redis stream per space, kept for 24 hours. Pair-coding desks keep their shared documents in the `desks` table. Focus, pal, replay and desk writes that could not be saved are counted in `realtime_background_writes_lost_total`, which raises the `BackgroundWritesLost` alert.
+Focus rooms keep the shared timer and weekly leaderboard in Redis and daily totals in PostgreSQL. Pet companions live in the `pals` table, with care and chat cooldowns in Redis. Opt-in space replay is a Redis stream per space, kept for 24 hours even if replay is switched off, unless the owner deletes it. Pair-coding desks keep their shared documents in the `desks` table. Focus, pal, replay and desk writes that could not be saved are counted in `realtime_background_writes_lost_total`, which raises the `BackgroundWritesLost` alert.
 
 Realtime `/metrics` exposes active connections, active room actors, message counters by direction, and a histogram for encoding and queuing broadcasts. Keep it on private routing. A graceful restart sends `error` with code `server-restart` and closes sockets with 1012 so clients can reconnect.
 

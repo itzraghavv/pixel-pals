@@ -94,9 +94,10 @@ func (r *room) setRecording(on bool) {
 	if on == r.replay.on {
 		return
 	}
-	r.replay.on = on
-	if !on && r.replay.erase != nil {
-		r.replay.erase()
+	if !on && len(r.players) > 0 {
+		// Nobody's whereabouts are known from here on, so a replay must not keep showing them.
+		r.record(activity.ReplayEvent{Type: "snapshot"})
 	}
+	r.replay.on = on
 	r.broadcast("", recording(on))
 }
