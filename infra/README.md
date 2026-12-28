@@ -13,9 +13,9 @@
 | `http://localhost:3030` | Grafana (monitoring only) |
 | `http://localhost:9090` | Prometheus (monitoring only) |
 
-**Live reload:** copy `backend/.env.example` to `backend/.env`, set `JWT_SECRET`, run `pnpm install`, then `make dev`. It needs Go, Node 24, pnpm and Make. The Go services rebuild on change, and Next.js runs on `http://localhost:3000`. Stop the containers that use the same ports first: `docker compose stop api realtime-a`.
+**Live reload:** copy `apps/backend/.env.example` to `apps/backend/.env`, set `JWT_SECRET`, run `pnpm install`, then `make dev`. It needs Go, Node 24, pnpm and Make. The Go services rebuild on change, and Next.js runs on `http://localhost:3000`. Stop the containers that use the same ports first: `docker compose stop api realtime-a`.
 
-**Voice and video** are off by default. Set `COMPOSE_PROFILES=av`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` in `.env`, then run `docker compose up -d`. With `make dev`, set the key and secret in `backend/.env` instead.
+**Voice and video** are off by default. Set `COMPOSE_PROFILES=av`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` in `.env`, then run `docker compose up -d`. With `make dev`, set the key and secret in `apps/backend/.env` instead.
 
 **Monitoring:** `make observe`, or set `OTEL_EXPORTER_OTLP_ENDPOINT=http://tempo:4318` and run `docker compose --profile observability up --build -d`. Grafana has a Pixel Pals dashboard and API traces with their SQL queries. Logs include `trace_id`. Prometheus evaluates the [alert rules](prometheus/alerts.yml) but sends no notifications.
 

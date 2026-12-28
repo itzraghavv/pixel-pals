@@ -1,4 +1,4 @@
-# Pixel Pals test 
+# Pixel Pals test
 
 A small realtime 2D world where position provides context: walk up to people and chat with whoever is nearby. This is an infrastructure and learning project built around a Go HTTP API, a stateful realtime service, and a Next.js client.
 
@@ -15,20 +15,29 @@ docker compose run --rm seed
 
 Open `http://localhost:8000`. Caddy serves the web app, the API under `/api` and realtime at `/ws` on that one origin, as in production. The seed command creates `demo-admin` and `demo-user` with your `SEED_PASSWORD`. All ports bind to loopback, and the credentials in `compose.yaml` are for local development only.
 
-- [Backend runbook](backend/README.md): API behavior, realtime protocol and tests.
+- [Backend runbook](apps/backend/README.md): API behavior, realtime protocol and tests.
 - [Web client guide](apps/web/README.md): code layout, tests and sprite format.
 - [Infrastructure runbook](infra/README.md): live reload, monitoring, deployment and backups.
 
-- [OpenAPI 3.1 contract](backend/api/openapi.yaml)
+- [OpenAPI 3.1 contract](apps/backend/api/openapi.yaml)
 - [Generated frontend API types](apps/web/lib/api/schema.d.ts)
 - [Backend CI](.github/workflows/backend.yml)
 
 ## Repository
 
-- `backend/`: Go HTTP API and WebSocket service, generated SQL, migrations and admin CLI.
+- `apps/backend/`: Go HTTP API and WebSocket service, generated SQL, migrations and admin CLI.
 - `apps/web/`: Next.js and Phaser client.
 - `apps/docs/`: how the project works and why it is built this way.
 - `infra/`: Caddy, monitoring, production Compose file and scripts.
 - `packages/`: shared ESLint and TypeScript configuration.
 
-Frontend tooling requires Node 24+ and pnpm 11.25.0. Install with `pnpm install`; see the [web client guide](apps/web/README.md). The existing workspace scripts remain available in `package.json`.
+Development needs Node 24+, pnpm 11.25.0 and Go 1.25.1+. Install with `pnpm install`. Turborepo then runs these from the root across the Go backend and the web app, and skips whatever has not changed:
+
+```sh
+pnpm build
+pnpm lint
+pnpm check-types
+pnpm test
+```
+
+Add `--filter=web` or `--filter=backend` to run one of them; the web app alone does not need Go. `make dev` starts everything with [live reload](infra/README.md#local).

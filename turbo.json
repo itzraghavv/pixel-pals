@@ -1,6 +1,8 @@
 {
   "$schema": "https://turborepo.dev/schema.json",
   "ui": "tui",
+  "globalEnv": ["GOOS", "GOARCH", "GOFLAGS", "GOTOOLCHAIN", "CGO_ENABLED"],
+  "globalPassThroughEnv": ["GOPATH", "GOCACHE", "GOMODCACHE", "GOPROXY"],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
@@ -13,6 +15,7 @@
     "check-types": {
       "dependsOn": ["^check-types"]
     },
+    "test": {},
     "dev": {
       "cache": false,
       "persistent": true

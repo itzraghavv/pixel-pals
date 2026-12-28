@@ -38,8 +38,9 @@ yarn-error.log*
 *.pem
 
 # Go artifacts
-backend/coverage.out
-backend/*.exe
-backend/tmp/
+apps/backend/coverage.out
+apps/backend/*.exe
+apps/backend/tmp/
+apps/backend/bin/
 infra/compose/.release
 infra/compose/backups/

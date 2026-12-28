@@ -8,7 +8,7 @@ Queries are few and need explicit transactions and locking.
 
 ## Decision
 
-Write SQL in `backend/queries`, generate typed Go with sqlc and run it on pgx.
+Write SQL in `apps/backend/queries`, generate typed Go with sqlc and run it on pgx.
 
 ## Consequences
 
