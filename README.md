@@ -15,17 +15,17 @@ docker compose run --rm seed
 
 Open `http://localhost:8000`. Caddy serves the web app, the API under `/api` and realtime at `/ws` on that one origin, as in production. The seed command creates `demo-admin` and `demo-user` with your `SEED_PASSWORD`. All ports bind to loopback, and the credentials in `compose.yaml` are for local development only.
 
-- [Backend runbook](backend/README.md): API behavior, realtime protocol and tests.
+- [Backend runbook](apps/backend/README.md): API behavior, realtime protocol and tests.
 - [Web client guide](apps/web/README.md): code layout, tests and sprite format.
 - [Infrastructure runbook](infra/README.md): live reload, monitoring, deployment and backups.
 
-- [OpenAPI 3.1 contract](backend/api/openapi.yaml)
+- [OpenAPI 3.1 contract](apps/backend/api/openapi.yaml)
 - [Generated frontend API types](apps/web/lib/api/schema.d.ts)
 - [Backend CI](.github/workflows/backend.yml)
 
 ## Repository
 
-- `backend/`: Go HTTP API and WebSocket service, generated SQL, migrations and admin CLI.
+- `apps/backend/`: Go HTTP API and WebSocket service, generated SQL, migrations and admin CLI.
 - `apps/web/`: Next.js and Phaser client.
 - `apps/docs/`: product requirements and decision records.
 - `infra/`: Caddy, monitoring, production Compose file and scripts.

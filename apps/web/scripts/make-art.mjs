@@ -9,7 +9,7 @@ const TILE = 16;
 const SCALE = 2;
 const out = new URL("../public/assets/", import.meta.url);
 const seed = JSON.parse(
-  readFileSync(new URL("../../../backend/cmd/palsctl/seed.json", import.meta.url), "utf8"),
+  readFileSync(new URL("../../backend/cmd/palsctl/seed.json", import.meta.url), "utf8"),
 );
 
 class Art {

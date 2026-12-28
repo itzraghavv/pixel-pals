@@ -44,7 +44,7 @@ services:
   storage-init:
     image: pixel-pals-cli
     build:
-      context: backend
+      context: apps/backend
       target: cli
     entrypoint: ['/palsctl', 'init-storage']
     environment:
@@ -55,7 +55,7 @@ services:
   migrate:
     image: pixel-pals-cli
     build:
-      context: backend
+      context: apps/backend
       target: cli
     entrypoint: ['/palsctl', 'migrate']
     environment:
@@ -76,7 +76,7 @@ services:
     image: pixel-pals-api
     restart: unless-stopped
     build:
-      context: backend
+      context: apps/backend
       target: api
     environment:
       <<: *storage
@@ -99,7 +99,7 @@ services:
     image: pixel-pals-realtime
     restart: unless-stopped
     build:
-      context: backend
+      context: apps/backend
       target: realtime
     environment:
       REALTIME_PORT: '8081'
