@@ -1,0 +1,321 @@
+/* The home page has its own look: the time of day sets its two colors. */
+.home {
+  --ground: #ffb9c0;
+  --text: #1a2033;
+  position: relative;
+  background: var(--ground);
+  color: var(--text);
+  overflow-x: clip;
+}
+.home :focus-visible {
+  outline-color: var(--text);
+}
+.home h1,
+.home h2,
+.brand,
+.button {
+  font-family: "Tilt Warp", var(--font-sans);
+  font-weight: 400;
+}
+
+/* Back to front: the time, the room, the words. */
+.clock {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  padding-top: 9svh;
+  font:
+    400 min(43vw, 82svh) / 0.8 "Tilt Warp",
+    var(--font-sans);
+  letter-spacing: -0.02em;
+  color: #fff;
+  opacity: 0.5;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.home[data-dark] .clock {
+  opacity: 0.16;
+}
+.stage {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  cursor: grab;
+  touch-action: pan-y;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+.stage[data-ready] {
+  opacity: 1;
+}
+.stage:active {
+  cursor: grabbing;
+}
+.stage:focus-visible {
+  outline-offset: -6px;
+}
+.flat {
+  position: fixed;
+  right: 4vw;
+  top: 16svh;
+  width: min(52vw, 110svh);
+}
+
+.top {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 16px 32px;
+  font-weight: 700;
+  pointer-events: none;
+}
+.top > * {
+  pointer-events: auto;
+}
+.brand {
+  margin-right: auto;
+  font-size: 25px;
+}
+.button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: 8px;
+  background: var(--text);
+  color: var(--ground);
+  font-size: 18px;
+}
+.button:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.scene {
+  position: relative;
+  min-height: 175svh;
+  padding: 0 32px;
+  pointer-events: none;
+}
+.scene:last-child {
+  min-height: 100svh;
+}
+.copy {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 16px;
+  max-width: 470px;
+  min-height: 100svh;
+  padding: 90px 0 7svh;
+  font-size: 19px;
+  line-height: 1.5;
+}
+.copy h1,
+.copy h2 {
+  font-size: clamp(42px, 5vw, 76px);
+  line-height: 1;
+}
+.copy a,
+.copy button,
+.copy label {
+  pointer-events: auto;
+}
+
+.hours {
+  position: fixed;
+  right: 32px;
+  bottom: 26px;
+  z-index: 3;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: #fff;
+  color: #1a2033;
+}
+.hours a {
+  display: grid;
+  place-items: center;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 7px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.hours a:hover {
+  background: #e6e9f2;
+}
+.hours a[aria-current] {
+  background: #1a2033;
+  color: #fff;
+}
+
+/* A line shrinks to three dots when you are too far away to hear it. */
+.say {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  max-width: 230px;
+  padding: 10px 14px;
+  border-radius: 12px 12px 12px 0;
+  background: #fff;
+  color: #1a2033;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.25;
+  pointer-events: none;
+}
+.say[data-far] {
+  padding: 2px 10px 6px;
+  background: #ffffffb3;
+}
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(3, 48px);
+  gap: 4px;
+  padding: 4px;
+  border-radius: 8px;
+  background: #1a2033;
+}
+.board button {
+  height: 48px;
+  border-radius: 4px;
+  background: #fff;
+  color: #c22c44;
+  font:
+    400 28px/1 "Tilt Warp",
+    var(--font-sans);
+}
+.board button[data-mark="O"] {
+  color: #24667f;
+}
+.board button:not([data-mark]):hover {
+  background: #ffe3d3;
+}
+.game {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+}
+
+.cast {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cast label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 76px;
+  width: 52px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.cast label:hover {
+  background: #ffffff80;
+}
+.cast label:has(:checked) {
+  background: #fff;
+  box-shadow: 0 0 0 3px var(--text);
+}
+.cast label:has(:focus-visible) {
+  outline: 3px solid var(--text);
+  outline-offset: 5px;
+}
+.sprite {
+  width: 40px;
+  height: 60px;
+  background-size: 300% 400%;
+  background-position: 50% 0;
+  image-rendering: pixelated;
+}
+.sprite[data-pet] {
+  height: 40px;
+  background-size: 100% 100%;
+}
+
+@media (max-width: 819px) {
+  .top {
+    gap: 14px;
+    padding: 12px 18px;
+  }
+  .brand {
+    font-size: 20px;
+  }
+  .top .button {
+    padding: 0 13px;
+    font-size: 15px;
+  }
+  .clock {
+    padding-top: 13svh;
+  }
+  .scene {
+    padding: 0 18px;
+  }
+  .copy {
+    gap: 10px;
+    max-width: none;
+    padding-bottom: 3.5svh;
+    font-size: 17px;
+    line-height: 1.42;
+  }
+  .copy h1,
+  .copy h2 {
+    font-size: 38px;
+  }
+  .hours {
+    display: none;
+  }
+  .say {
+    max-width: 170px;
+    font-size: 15px;
+  }
+  .flat {
+    width: 92vw;
+  }
+  .cast label {
+    width: 44px;
+    height: 64px;
+  }
+  .sprite {
+    width: 32px;
+    height: 48px;
+  }
+  .sprite[data-pet] {
+    height: 32px;
+  }
+}
+
+/* Short phones: smaller words and sprites keep the room in view. */
+@media (max-width: 819px) and (max-height: 720px) {
+  .copy {
+    gap: 8px;
+    font-size: 16px;
+  }
+  .copy h1,
+  .copy h2 {
+    font-size: 31px;
+  }
+  .cast label {
+    height: 48px;
+  }
+  .sprite {
+    width: 28px;
+    height: 42px;
+  }
+  .sprite[data-pet] {
+    height: 28px;
+  }
+}

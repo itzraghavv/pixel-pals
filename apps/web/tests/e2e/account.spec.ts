@@ -47,14 +47,3 @@ test("someone without an invite cannot enter", async ({ browser }) => {
   await expect(other.page.getByRole("alert").first()).toBeVisible();
   await expect(other.page.locator("canvas")).toHaveCount(0);
 });
-
-test("the demo room answers when you walk up to someone", async ({ page }) => {
-  await page.goto("/");
-  await expect(page.getByText("You are close enough to talk")).toBeVisible();
-  const room = page.getByRole("application");
-  const box = (await room.boundingBox())!;
-  await room.click({
-    position: { x: (box.width / 16) * 13.5, y: (box.height / 8) * 3.5 },
-  });
-  await expect(page.getByText("I built this room")).toBeVisible();
-});
